@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 网页生成器</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      position: relative;
+      overflow-x: hidden;
+      background: #ffffff;
+      color: #111827;
+      min-height: 100vh;
+      padding: 36px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    .title {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      font-size: 42px;
+      margin: 0 0 10px;
+    }
+
+    .subtitle {
+      color: #5f6b7a;
+    }
+
+    .panel {
+      background: #ffffff;
+      border: 1px solid #e6eaf0;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+
+    textarea {
+      width: 100%;
+      height: 150px;
+      border: none;
+      outline: none;
+      resize: vertical;
+      border-radius: 14px;
+      padding: 18px;
+      font-size: 16px;
+      line-height: 1.6;
+      background: rgba(255, 255, 255, 0.95);
+      color: #111;
+      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.1);
+    }
+
+    select {
+      width: 100%;
+      margin-top: 14px;
+      border: none;
+      outline: none;
+      border-radius: 14px;
+      padding: 16px;
+      font-size: 16px;
+      background: rgba(255, 255, 255, 0.95);
+      color: #111;
+      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.1);
+    }
+
+    .model-wrap {
+      position: relative;
+      margin-top: 14px;
+    }
+
+    .model-native {
+      display: none;
+    }
+
+    .model-trigger {
+      width: 100%;
+      margin-top: 0;
+      border: 1px solid rgba(246, 199, 99, 0.78);
+      border-radius: 14px;
+      padding: 16px;
+      background: rgba(255, 255, 255, 0.95);
+      color: #111;
+      font-size: 16px;
+      font-weight: 500;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.1);
+    }
+
+    .model-trigger::after {
+      content: "▾";
+      color: #333;
+      font-size: 14px;
+    }
+
+    .model-menu {
+      position: absolute;
+      z-index: 20;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      display: none;
+      overflow: hidden;
+      border: 1px solid rgba(246, 199, 99, 0.45);
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+    }
+
+    .model-menu.is-open {
+      display: block;
+    }
+
+    .model-option {
+      width: 100%;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+      padding: 14px 16px;
+      background: #fff;
+      color: #111;
+      font-size: 16px;
+      font-weight: 500;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .model-option:hover,
+    .model-option.is-active {
+      background: #f5f1e8;
+    }
+
+    .vip-square {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      height: 20px;
+      padding: 0 6px;
+      border: 1px solid #d6a94c;
+      border-radius: 3px;
+      background: linear-gradient(135deg, #050505, #2b2110);
+      color: #f6d889;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 18px;
+      border: none;
+      border-radius: 14px;
+      padding: 16px;
+      font-size: 18px;
+      font-weight: bold;
+      color: white;
+      cursor: pointer;
+      background: linear-gradient(135deg, #7c3aed, #06b6d4);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 14px;
+      color: #374151;
+      font-size: 15px;
+    }
+
+    .search-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: #06b6d4;
+    }
+
+    .examples {
+      margin-top: 16px;
+      font-size: 14px;
+      color: #6b7280;
+      line-height: 1.8;
+    }
+
+    .result {
+      margin-top: 26px;
+      display: none;
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    a {
+      color: #0f75bc;
+      text-decoration: none;
+    }
+
+    iframe {
+      width: 100%;
+      height: 560px;
+      border: 1px solid #e6eaf0;
+      border-radius: 14px;
+      background: white;
+      box-shadow: 0 7px 20px rgba(15, 23, 42, 0.12);
+    }
+
+    .error {
+      margin-top: 16px;
+      color: #fecaca;
+      display: none;
+    }
+
+    .loading {
+      margin-top: 14px;
+      color: #4b5563;
+      display: none;
+    }
+
+    .sources {
+      display: none;
+      margin: 14px 0 0;
+      padding: 14px;
+      border-radius: 14px;
+      background: #f8fbff;
+      border: 1px solid #dbeafe;
+      font-size: 14px;
+      line-height: 1.6;
+      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
+    }
+
+    .sources-title {
+      margin-bottom: 8px;
+      font-weight: bold;
+    }
+
+    .source-item {
+      margin-top: 6px;
+      color: #4b5563;
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 18px;
+      }
+
+      h1 {
+        font-size: 32px;
+      }
+
+      .result-header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      iframe {
+        height: 520px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="title">
+      <h1>AI 网页生成器</h1>
+      <div class="subtitle">输入一句需求，直接生成一个能打开、能预览、能发布的网页。</div>
+    </div>
+
+    <div class="panel">
+      <textarea id="prompt" placeholder="例如：做一个 2026 年最新手机销量榜网页，包含榜单卡片、数据来源、交互筛选和现代科技风视觉"></textarea>
+
+      <div class="model-wrap" id="modelWrap">
+        <select id="modelSelect" class="model-native">
+          <option value="deepseek-chat">快速模式</option>
+          <option value="deepseek-reasoner">思考模式</option>
+          <option value="deepseek-v4-pro">研究模式</option>
+        </select>
+        <button id="modelTrigger" class="model-trigger" type="button">
+          <span id="modelLabel">快速模式</span>
+        </button>
+        <div id="modelMenu" class="model-menu">
+          <button class="model-option is-active" type="button" data-value="deepseek-chat">快速模式</button>
+          <button class="model-option" type="button" data-value="deepseek-reasoner">思考模式</button>
+          <button class="model-option" type="button" data-value="deepseek-v4-pro">
+            <span>研究模式</span>
+            <span class="vip-square">VIP</span>
+          </button>
+        </div>
+      </div>
+
+      <label class="search-row">
+        <input id="webSearch" type="checkbox" checked />
+        <span>生成前联网搜索最新资料，并注入给 AI</span>
+      </label>
+
+      <button id="generateBtn">生成网页</button>
+
+      <div class="loading" id="loading">正在生成，重复需求会复用最近 10 分钟的搜索结果...</div>
+      <div class="error" id="error"></div>
+
+      <div class="examples">
+        示例：做一个最新 AI 工具榜 / 做一个今天赛事战报页 / 做一个实时产品价格对比页 / 做一个新政策解读网页
+      </div>
+    </div>
+
+    <div class="panel result" id="result">
+      <div class="result-header">
+        <div>
+          <strong>生成结果</strong>
+          <div id="modelUsed" style="margin-top:4px;font-size:13px;color:rgba(255,255,255,0.68);"></div>
+        </div>
+        <div>
+          <a id="openLink" href="#" target="_blank">新窗口打开</a>
+          <button id="deployBtn" style="display:none;width:auto;margin-left:12px;padding:10px 16px;font-size:14px;">
+            发布网页
+          </button>
+        </div>
+      </div>
+
+      <div id="deployResult" style="margin-bottom:12px;color:#67e8f9;"></div>
+      <iframe id="preview"></iframe>
+      <div class="sources" id="sources">
+        <div class="sources-title">本次注入的联网资料</div>
+        <div id="sourceList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const promptInput = document.getElementById("prompt");
+    const modelSelect = document.getElementById("modelSelect");
+    const modelWrap = document.getElementById("modelWrap");
+    const modelTrigger = document.getElementById("modelTrigger");
+    const modelLabel = document.getElementById("modelLabel");
+    const modelMenu = document.getElementById("modelMenu");
+    const modelOptions = Array.from(document.querySelectorAll(".model-option"));
+    const webSearch = document.getElementById("webSearch");
+    const generateBtn = document.getElementById("generateBtn");
+    const loading = document.getElementById("loading");
+    const errorBox = document.getElementById("error");
+    const result = document.getElementById("result");
+    const preview = document.getElementById("preview");
+    const openLink = document.getElementById("openLink");
+    const deployBtn = document.getElementById("deployBtn");
+    const deployResult = document.getElementById("deployResult");
+    const modelUsed = document.getElementById("modelUsed");
+    const sources = document.getElementById("sources");
+    const sourceList = document.getElementById("sourceList");
+    let currentFilename = null;
+
+    function updateModel(value) {
+      const option = modelOptions.find((item) => item.dataset.value === value) || modelOptions[0];
+      modelSelect.value = option.dataset.value;
+      modelLabel.innerHTML = option.innerHTML;
+      modelOptions.forEach((item) => {
+        item.classList.toggle("is-active", item === option);
+      });
+      modelMenu.classList.remove("is-open");
+    }
+
+    modelTrigger.addEventListener("click", () => {
+      modelMenu.classList.toggle("is-open");
+    });
+
+    modelOptions.forEach((option) => {
+      option.addEventListener("click", () => updateModel(option.dataset.value));
+    });
+
+    document.addEventListener("click", (event) => {
+      if (!modelWrap.contains(event.target)) {
+        modelMenu.classList.remove("is-open");
+      }
+    });
+
+    updateModel(modelSelect.value);
+
+    function renderSources(searchResults) {
+      sourceList.innerHTML = "";
+
+      if (!searchResults || searchResults.length === 0) {
+        sources.style.display = "none";
+        return;
+      }
+
+      searchResults.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "source-item";
+
+        const meta = [item.freshnessLabel, item.publishedDate].filter(Boolean).join(" / ");
+        const dateText = meta ? ` <span>(${meta})</span>` : "";
+        const link = item.url
+          ? `<a href="${item.url}" target="_blank" rel="noopener noreferrer">${item.title}</a>`
+          : item.title;
+
+        row.innerHTML = `${item.index}. ${link}${dateText}`;
+        sourceList.appendChild(row);
+      });
+
+      sources.style.display = "block";
+    }
+
+    generateBtn.addEventListener("click", async () => {
+      const prompt = promptInput.value.trim();
+
+      if (!prompt) {
+        errorBox.style.display = "block";
+        errorBox.textContent = "先输入你想做什么网页。";
+        return;
+      }
+
+      generateBtn.disabled = true;
+      generateBtn.textContent = webSearch.checked ? "搜索并生成中..." : "生成中...";
+      loading.style.display = "block";
+      errorBox.style.display = "none";
+      result.style.display = "none";
+
+      try {
+        const response = await fetch("/generate", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            prompt,
+            model: modelSelect.value,
+            webSearch: webSearch.checked
+          })
+        });
+
+        const contentType = response.headers.get("content-type") || "";
+        const data = contentType.includes("application/json")
+          ? await response.json()
+          : { error: "服务返回的不是 JSON，可能是临时隧道断开、接口超时或服务未正确启动。" };
+
+        if (!response.ok) {
+          throw new Error(data.error || "生成失败");
+        }
+
+        preview.src = data.url;
+        openLink.href = data.url;
+        currentFilename = data.filename;
+        modelUsed.textContent = data.modelLabel ? `实际调用：${data.modelLabel} (${data.modelUsed})` : "";
+        deployBtn.style.display = "inline-block";
+        deployResult.textContent = "";
+        renderSources(data.searchResults);
+        if (data.searchError) {
+          deployResult.textContent = data.searchError;
+        }
+        result.style.display = "block";
+      } catch (err) {
+        errorBox.style.display = "block";
+        errorBox.textContent = err.message;
+      } finally {
+        generateBtn.disabled = false;
+        generateBtn.textContent = "生成网页";
+        loading.style.display = "none";
+      }
+    });
+
+    deployBtn.addEventListener("click", async () => {
+      if (!currentFilename) {
+        deployResult.textContent = "还没有可部署的网页。";
+        return;
+      }
+
+      deployBtn.disabled = true;
+      deployBtn.textContent = "正在发布...";
+
+      try {
+        const response = await fetch("/deploy-netlify", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            filename: currentFilename
+          })
+        });
+
+        const contentType = response.headers.get("content-type") || "";
+        const data = contentType.includes("application/json")
+          ? await response.json()
+          : { error: "服务返回的不是 JSON，可能是临时隧道断开、接口超时或服务未正确启动。" };
+
+        if (!response.ok) {
+          throw new Error(data.error || "部署失败");
+        }
+
+        deployResult.innerHTML = `
+          已发布：
+          <a href="${data.deployUrl || data.siteUrl}" target="_blank" rel="noopener noreferrer">
+            ${data.deployUrl || data.siteUrl}
+          </a>
+        `;
+      } catch (err) {
+        deployResult.textContent = err.message;
+      } finally {
+        deployBtn.disabled = false;
+        deployBtn.textContent = "发布网页";
+      }
+    });
+  </script>
+</body>
+</html>

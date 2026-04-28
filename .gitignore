@@ -1,0 +1,5 @@
+.env
+node_modules/
+cloudflared.log
+cloudflared.previous.log
+*.log
