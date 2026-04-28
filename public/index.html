@@ -5,59 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI 网页生成器</title>
   <style>
-    * {
-      box-sizing: border-box;
-    }
-
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
       padding: 36px;
-      overflow-x: hidden;
-      background: #ffffff;
+      background: #fff;
       color: #111827;
       font-family: Arial, "Microsoft YaHei", sans-serif;
     }
-
-    .container {
-      max-width: 1200px;
-      margin: auto;
-    }
-
-    .title {
-      text-align: center;
-      margin-bottom: 28px;
-    }
-
-    h1 {
-      margin: 0 0 10px;
-      font-size: 42px;
-    }
-
-    .subtitle {
-      color: #5f6b7a;
-    }
-
+    .container { max-width: 1200px; margin: auto; }
+    .title { text-align: center; margin-bottom: 28px; }
+    h1 { margin: 0 0 10px; font-size: 42px; }
+    .subtitle, .examples, .history-empty, .history-meta { color: #6b7280; }
     .panel {
-      background: #ffffff;
+      background: #fff;
       border: 1px solid #e6eaf0;
       border-radius: 20px;
       padding: 24px;
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
     }
-
-    textarea,
-    select,
-    .select-trigger {
+    textarea, .select-trigger {
       width: 100%;
       border: 1px solid #d5dde8;
       outline: none;
       border-radius: 14px;
-      background: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.96);
       color: #111;
       box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
     }
-
     textarea {
       height: 150px;
       resize: vertical;
@@ -65,25 +41,12 @@
       font-size: 16px;
       line-height: 1.6;
     }
-
-    .select-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-top: 14px;
-    }
-
-    .custom-select {
-      position: relative;
-    }
-
-    .model-native {
-      display: none;
-    }
-
+    .select-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    .select-row.single { grid-template-columns: 1fr; }
+    .custom-select { position: relative; }
+    .native-select { display: none; }
     .select-trigger {
-      margin-top: 0;
-      border: 1px solid rgba(246, 199, 99, 0.78);
+      margin: 0;
       padding: 16px;
       font-size: 16px;
       font-weight: 500;
@@ -92,22 +55,17 @@
       align-items: center;
       justify-content: space-between;
       cursor: pointer;
+      background: #fff;
     }
-
-    .select-trigger::after {
-      content: "v";
-      color: #333;
-      font-size: 14px;
-    }
-
-    .model-menu {
+    .select-trigger::after { content: "v"; color: #333; font-size: 14px; }
+    .select-menu {
       position: absolute;
       z-index: 20;
       top: calc(100% + 8px);
       left: 0;
       right: 0;
       overflow: hidden;
-      border: 1px solid rgba(246, 199, 99, 0.45);
+      border: 1px solid rgba(15, 23, 42, 0.12);
       border-radius: 14px;
       background: #fff;
       box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
@@ -117,21 +75,11 @@
       pointer-events: none;
       transition: opacity 0.18s ease, transform 0.18s ease;
     }
-
-    .style-wrap .select-trigger {
-      border-color: #dbeafe;
-    }
-
-    .model-menu.is-open {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      pointer-events: auto;
-    }
-
-    .model-option {
+    .select-menu.is-open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+    .select-option {
       width: 100%;
       margin: 0;
-      border: none;
+      border: 0;
       border-radius: 0;
       padding: 14px 16px;
       background: #fff;
@@ -141,16 +89,11 @@
       text-align: left;
       display: flex;
       align-items: center;
-      justify-content: flex-start;
       gap: 8px;
       cursor: pointer;
+      box-shadow: none;
     }
-
-    .model-option:hover,
-    .model-option.is-active {
-      background: #f5f1e8;
-    }
-
+    .select-option:hover, .select-option.is-active { background: #f5f1e8; }
     .vip-square {
       display: inline-flex;
       align-items: center;
@@ -166,217 +109,120 @@
       font-weight: 800;
       letter-spacing: 0.05em;
     }
-
-    button {
+    button, .link-btn {
       border: none;
       border-radius: 14px;
-      color: white;
       cursor: pointer;
-      background: linear-gradient(135deg, #7c3aed, #06b6d4);
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+      text-decoration: none;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
     }
-
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
+    button:hover, .link-btn:hover { transform: translateY(-1px); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
     .primary-btn {
       width: 100%;
       margin-top: 18px;
       padding: 16px;
+      color: #fff;
       font-size: 18px;
       font-weight: bold;
+      background: linear-gradient(135deg, #7c3aed, #06b6d4);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
     }
-
-    .small-btn {
-      width: auto;
-      margin: 0 0 0 12px;
-      padding: 10px 16px;
-      font-size: 14px;
-      font-weight: 700;
-    }
-
-    .ghost-btn {
-      background: #ffffff;
-      color: #0f75bc;
-      border: 1px solid #cfe5f7;
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
-    }
-
-    .link-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 38px;
+    .small-btn, .link-btn {
       width: auto;
       margin: 0;
       padding: 10px 16px;
-      border-radius: 14px;
-      background: #ffffff;
-      color: #0f75bc;
-      border: 1px solid #cfe5f7;
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
+      color: #fff;
       font-size: 14px;
       font-weight: 700;
+      background: linear-gradient(135deg, #7c3aed, #06b6d4);
+      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.12);
     }
-
-    .search-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 14px;
-      color: #374151;
-      font-size: 15px;
+    .ghost-btn, .link-btn {
+      background: #fff;
+      color: #0f75bc;
+      border: 1px solid #cfe5f7;
     }
-
-    .search-row input {
-      width: 18px;
-      height: 18px;
-      accent-color: #06b6d4;
-    }
-
-    .examples {
-      margin-top: 16px;
-      color: #6b7280;
-      font-size: 14px;
-      line-height: 1.8;
-    }
-
-    .loading {
-      display: none;
-      margin-top: 14px;
-      color: #4b5563;
-    }
-
+    .search-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: #374151; font-size: 15px; }
+    .search-row input { width: 18px; height: 18px; accent-color: #06b6d4; }
+    .examples { margin-top: 16px; font-size: 14px; line-height: 1.8; }
+    .loading { display: none; margin-top: 14px; color: #4b5563; }
     .progress-panel {
       display: none;
       margin-top: 14px;
       padding: 14px;
       border: 1px solid #e6eaf0;
       border-radius: 14px;
-      background: #ffffff;
+      background: #fff;
       box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
       opacity: 0;
       transform: translateY(-4px);
       transition: opacity 0.22s ease, transform 0.22s ease;
     }
-
-    .progress-panel.is-visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .progress-text {
-      margin-bottom: 10px;
-      color: #374151;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .progress-track {
-      overflow: hidden;
-      height: 8px;
-      border-radius: 999px;
-      background: #e9eef5;
-    }
-
+    .progress-panel.is-visible { opacity: 1; transform: translateY(0); }
+    .progress-text { margin-bottom: 10px; color: #374151; font-size: 14px; font-weight: 600; }
+    .progress-track { overflow: hidden; height: 8px; border-radius: 999px; background: #e9eef5; }
     .progress-bar {
       position: relative;
-      overflow: hidden;
-      width: 0%;
+      width: 100%;
       height: 100%;
       border-radius: inherit;
+      transform: scaleX(var(--progress-scale, 0));
+      transform-origin: left center;
+      transition: transform 1.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+      will-change: transform;
       background: linear-gradient(135deg, #7c3aed, #06b6d4);
-      transition: width 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.24);
     }
-
+    .progress-bar.is-starting { animation: progressInject 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
     .progress-bar::after {
       content: "";
       position: absolute;
       inset: 0;
-      width: 46%;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.58), transparent);
-      transform: translateX(-120%);
-      animation: progressSheen 1.35s ease-in-out infinite;
+      width: 44%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.38), transparent);
+      opacity: 0.76;
+      transform: translate3d(-120%, 0, 0);
+      will-change: transform;
+      animation: progressSheen 4.2s linear infinite;
     }
-
-    .progress-bar.is-starting {
-      animation: progressInject 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    @keyframes progressInject {
-      0% {
-        filter: saturate(0.8);
-        transform: scaleX(0.82);
-      }
-
-      55% {
-        filter: saturate(1.18);
-        transform: scaleX(1.02);
-      }
-
-      100% {
-        filter: saturate(1);
-        transform: scaleX(1);
-      }
-    }
-
-    @keyframes progressSheen {
-      0% {
-        transform: translateX(-120%);
-      }
-
-      100% {
-        transform: translateX(240%);
-      }
-    }
-
-    .error {
-      display: none;
-      margin-top: 16px;
-      color: #b91c1c;
-    }
-
-    .result {
-      display: none;
-      margin-top: 26px;
-    }
-
-    .result.is-visible {
-      animation: panelIn 0.24s ease both;
-    }
-
-    .result-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 12px;
-    }
-
-    .result-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    a {
-      color: #0f75bc;
-      text-decoration: none;
-    }
-
+    .error { display: none; margin-top: 16px; color: #b91c1c; }
+    .result { display: none; margin-top: 26px; }
+    .result.is-visible { animation: panelIn 0.24s ease both; }
+    .result-header, .history-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+    .result-actions, .history-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
     iframe {
       width: 100%;
       height: 560px;
       border: 1px solid #e6eaf0;
       border-radius: 14px;
-      background: white;
+      background: #fff;
       box-shadow: 0 7px 20px rgba(15, 23, 42, 0.12);
     }
-
+    .refine-panel {
+      margin: 14px 0 0;
+      padding: 14px;
+      border: 1px solid #e6eaf0;
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
+    }
+    .refine-panel textarea {
+      min-height: 78px;
+      height: 78px;
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.55;
+      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.1);
+    }
+    .refine-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
     .sources {
       display: none;
       margin: 14px 0 0;
@@ -388,71 +234,28 @@
       line-height: 1.6;
       box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
     }
-
     .sources-toggle {
       width: 100%;
       margin: 0;
       padding: 0;
-      border: none;
+      border: 0;
       background: transparent;
       color: #111827;
       box-shadow: none;
       font: inherit;
-      font-weight: bold;
+      font-weight: 700;
       text-align: left;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      cursor: pointer;
     }
-
-    .sources-toggle::after {
-      content: "展开";
-      color: #0f75bc;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    .sources.is-open .sources-toggle::after {
-      content: "收起";
-    }
-
-    .sources-body {
-      display: none;
-      margin-top: 8px;
-    }
-
-    .sources.is-open .sources-body {
-      display: block;
-    }
-
-    .source-item {
-      margin-top: 6px;
-      color: #4b5563;
-    }
-
-    .history {
-      margin-top: 26px;
-    }
-
-    .history-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 12px;
-    }
-
-    .history-list {
-      display: grid;
-      gap: 10px;
-    }
-
-    .history-empty {
-      color: #6b7280;
-      font-size: 14px;
-    }
-
+    .sources-toggle::after { content: "展开"; color: #0f75bc; font-size: 13px; }
+    .sources.is-open .sources-toggle::after { content: "收起"; }
+    .sources-body { display: none; margin-top: 8px; }
+    .sources.is-open .sources-body { display: block; }
+    .source-item { margin-top: 6px; color: #4b5563; }
+    .history { margin-top: 26px; }
+    .history-list { display: grid; gap: 10px; }
     .history-item {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -461,98 +264,26 @@
       padding: 12px;
       border: 1px solid #e6eaf0;
       border-radius: 14px;
-      background: #ffffff;
+      background: #fff;
       box-shadow: 0 4px 13px rgba(15, 23, 42, 0.07);
       transform-origin: top;
       animation: historyIn 0.22s ease both;
       transition: opacity 0.2s ease, transform 0.2s ease, max-height 0.24s ease, padding 0.24s ease, margin 0.24s ease;
     }
-
-    .history-item.is-removing {
-      max-height: 0;
-      margin: 0;
-      padding-top: 0;
-      padding-bottom: 0;
-      opacity: 0;
-      transform: translateY(-6px) scale(0.98);
-      overflow: hidden;
-    }
-
-    .history-title {
-      overflow: hidden;
-      color: #111827;
-      font-size: 14px;
-      font-weight: 700;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .history-meta {
-      margin-top: 4px;
-      color: #6b7280;
-      font-size: 12px;
-    }
-
-    .history-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    @keyframes historyIn {
-      from {
-        opacity: 0;
-        transform: translateY(6px) scale(0.99);
-      }
-
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-
-    @keyframes panelIn {
-      from {
-        opacity: 0;
-        transform: translateY(8px);
-      }
-
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
+    .history-item.is-removing { max-height: 0; margin: 0; padding-top: 0; padding-bottom: 0; opacity: 0; transform: translateY(-6px) scale(0.98); overflow: hidden; }
+    .history-title { overflow: hidden; color: #111827; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .history-meta { margin-top: 4px; font-size: 12px; }
+    @keyframes progressInject { 0% { filter: saturate(0.8); } 55% { filter: saturate(1.18); } 100% { filter: saturate(1); } }
+    @keyframes progressSheen { from { transform: translate3d(-120%, 0, 0); } to { transform: translate3d(260%, 0, 0); } }
+    @keyframes historyIn { from { opacity: 0; transform: translateY(6px) scale(0.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes panelIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
     @media (max-width: 720px) {
-      body {
-        padding: 18px;
-      }
-
-      h1 {
-        font-size: 32px;
-      }
-
-      .result-header,
-      .history-head,
-      .history-item {
-        align-items: flex-start;
-        grid-template-columns: 1fr;
-        flex-direction: column;
-      }
-
-      .result-actions,
-      .history-actions {
-        justify-content: flex-start;
-      }
-
-      .select-row {
-        grid-template-columns: 1fr;
-      }
-
-      iframe {
-        height: 520px;
-      }
+      body { padding: 18px; }
+      h1 { font-size: 32px; }
+      .select-row, .history-item { grid-template-columns: 1fr; }
+      .result-header, .history-head { align-items: flex-start; flex-direction: column; }
+      .result-actions, .history-actions { justify-content: flex-start; }
+      iframe { height: 520px; }
     }
   </style>
 </head>
@@ -568,26 +299,21 @@
 
       <div class="select-row">
         <div class="custom-select model-wrap" id="modelWrap">
-          <select id="modelSelect" class="model-native">
+          <select id="modelSelect" class="native-select">
             <option value="deepseek-chat">快速模式</option>
             <option value="deepseek-reasoner">思考模式</option>
             <option value="deepseek-v4-pro">研究模式</option>
           </select>
-          <button id="modelTrigger" class="select-trigger" type="button">
-            <span id="modelLabel">快速模式</span>
-          </button>
-          <div id="modelMenu" class="model-menu">
-            <button class="model-option is-active" type="button" data-value="deepseek-chat">快速模式</button>
-            <button class="model-option" type="button" data-value="deepseek-reasoner">思考模式</button>
-            <button class="model-option" type="button" data-value="deepseek-v4-pro">
-              <span>研究模式</span>
-              <span class="vip-square">VIP</span>
-            </button>
+          <button id="modelTrigger" class="select-trigger" type="button"><span id="modelLabel">快速模式</span></button>
+          <div id="modelMenu" class="select-menu">
+            <button class="select-option is-active" type="button" data-value="deepseek-chat">快速模式</button>
+            <button class="select-option" type="button" data-value="deepseek-reasoner">思考模式</button>
+            <button class="select-option" type="button" data-value="deepseek-v4-pro"><span>研究模式</span><span class="vip-square">VIP</span></button>
           </div>
         </div>
 
         <div class="custom-select style-wrap" id="styleWrap">
-          <select id="styleSelect" class="model-native">
+          <select id="styleSelect" class="native-select">
             <option value="auto">自动风格</option>
             <option value="minimal">极简高级</option>
             <option value="tech">科技未来</option>
@@ -595,16 +321,30 @@
             <option value="magazine">杂志叙事</option>
             <option value="playful">活泼趣味</option>
           </select>
-          <button id="styleTrigger" class="select-trigger" type="button">
-            <span id="styleLabel">自动风格</span>
-          </button>
-          <div id="styleMenu" class="model-menu">
-            <button class="model-option is-active" type="button" data-value="auto">自动风格</button>
-            <button class="model-option" type="button" data-value="minimal">极简高级</button>
-            <button class="model-option" type="button" data-value="tech">科技未来</button>
-            <button class="model-option" type="button" data-value="business">商务专业</button>
-            <button class="model-option" type="button" data-value="magazine">杂志叙事</button>
-            <button class="model-option" type="button" data-value="playful">活泼趣味</button>
+          <button id="styleTrigger" class="select-trigger" type="button"><span id="styleLabel">自动风格</span></button>
+          <div id="styleMenu" class="select-menu">
+            <button class="select-option is-active" type="button" data-value="auto">自动风格</button>
+            <button class="select-option" type="button" data-value="minimal">极简高级</button>
+            <button class="select-option" type="button" data-value="tech">科技未来</button>
+            <button class="select-option" type="button" data-value="business">商务专业</button>
+            <button class="select-option" type="button" data-value="magazine">杂志叙事</button>
+            <button class="select-option" type="button" data-value="playful">活泼趣味</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="select-row single">
+        <div class="custom-select interaction-wrap" id="interactionWrap">
+          <select id="interactionSelect" class="native-select">
+            <option value="standard">标准交互</option>
+            <option value="light">轻量交互</option>
+            <option value="playground">强交互</option>
+          </select>
+          <button id="interactionTrigger" class="select-trigger" type="button"><span id="interactionLabel">标准交互</span></button>
+          <div id="interactionMenu" class="select-menu">
+            <button class="select-option is-active" type="button" data-value="standard">标准交互</button>
+            <button class="select-option" type="button" data-value="light">轻量交互</button>
+            <button class="select-option" type="button" data-value="playground">强交互</button>
           </div>
         </div>
       </div>
@@ -615,19 +355,13 @@
       </label>
 
       <button id="generateBtn" class="primary-btn">生成网页</button>
-
       <div class="loading" id="loading">正在准备生成...</div>
       <div class="progress-panel" id="progressPanel">
-        <div class="progress-text" id="progressText">正在整理需求...</div>
-        <div class="progress-track">
-          <div class="progress-bar" id="progressBar"></div>
-        </div>
+        <div class="progress-text" id="progressText">正在创建生成任务...</div>
+        <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
       </div>
       <div class="error" id="error"></div>
-
-      <div class="examples">
-        示例：做一个最新 AI 工具榜 / 做一个今天赛事战报页 / 做一个实时产品价格对比页 / 做一个新政策解读网页
-      </div>
+      <div class="examples">示例：做一个最新 AI 工具榜 / 做一个今天赛事战报页 / 做一个实时产品价格对比页 / 做一个新政策解读网页</div>
     </div>
 
     <div class="panel result" id="result">
@@ -642,18 +376,21 @@
           <button id="deployBtn" class="small-btn" type="button" style="display:none;">发布网页</button>
         </div>
       </div>
-
       <div id="deployResult" style="margin-bottom:12px;color:#0f75bc;"></div>
       <iframe id="preview"></iframe>
+      <div class="refine-panel">
+        <textarea id="refineInput" placeholder="继续修改当前网页，例如：首屏更高级、增加筛选器、改成杂志排版、缩略图更贴合主题"></textarea>
+        <div class="refine-actions">
+          <button id="refineBtn" class="small-btn" type="button">基于当前结果修改</button>
+        </div>
+      </div>
       <div class="sources" id="sources">
         <button id="sourcesToggle" class="sources-toggle" type="button">本次注入的联网资料</button>
-        <div class="sources-body" id="sourcesBody">
-          <div id="sourceList"></div>
-        </div>
+        <div class="sources-body"><div id="sourceList"></div></div>
       </div>
     </div>
 
-    <div class="panel history" id="historyPanel">
+    <div class="panel history">
       <div class="history-head">
         <strong>历史记录</strong>
         <button id="clearHistoryBtn" class="small-btn ghost-btn" type="button">清空历史</button>
@@ -666,222 +403,255 @@
     const HISTORY_KEY = "ai-web-maker-history-v1";
     const HISTORY_LIMIT = 10;
 
-    const promptInput = document.getElementById("prompt");
-    const modelSelect = document.getElementById("modelSelect");
-    const modelWrap = document.getElementById("modelWrap");
-    const modelTrigger = document.getElementById("modelTrigger");
-    const modelLabel = document.getElementById("modelLabel");
-    const modelMenu = document.getElementById("modelMenu");
-    const modelOptions = Array.from(modelMenu.querySelectorAll(".model-option"));
-    const styleSelect = document.getElementById("styleSelect");
-    const styleWrap = document.getElementById("styleWrap");
-    const styleTrigger = document.getElementById("styleTrigger");
-    const styleLabel = document.getElementById("styleLabel");
-    const styleMenu = document.getElementById("styleMenu");
-    const styleOptions = Array.from(styleMenu.querySelectorAll(".model-option"));
-    const webSearch = document.getElementById("webSearch");
-    const generateBtn = document.getElementById("generateBtn");
-    const loading = document.getElementById("loading");
-    const progressPanel = document.getElementById("progressPanel");
-    const progressText = document.getElementById("progressText");
-    const progressBar = document.getElementById("progressBar");
-    const errorBox = document.getElementById("error");
-    const result = document.getElementById("result");
-    const preview = document.getElementById("preview");
-    const openLink = document.getElementById("openLink");
-    const saveBtn = document.getElementById("saveBtn");
-    const deployBtn = document.getElementById("deployBtn");
-    const deployResult = document.getElementById("deployResult");
-    const modelUsed = document.getElementById("modelUsed");
-    const sources = document.getElementById("sources");
-    const sourcesToggle = document.getElementById("sourcesToggle");
-    const sourceList = document.getElementById("sourceList");
-    const historyList = document.getElementById("historyList");
-    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+    const $ = (id) => document.getElementById(id);
+    const promptInput = $("prompt");
+    const modelSelect = $("modelSelect");
+    const modelWrap = $("modelWrap");
+    const modelTrigger = $("modelTrigger");
+    const modelLabel = $("modelLabel");
+    const modelMenu = $("modelMenu");
+    const modelOptions = Array.from(modelMenu.querySelectorAll(".select-option"));
+    const styleSelect = $("styleSelect");
+    const styleWrap = $("styleWrap");
+    const styleTrigger = $("styleTrigger");
+    const styleLabel = $("styleLabel");
+    const styleMenu = $("styleMenu");
+    const styleOptions = Array.from(styleMenu.querySelectorAll(".select-option"));
+    const interactionSelect = $("interactionSelect");
+    const interactionWrap = $("interactionWrap");
+    const interactionTrigger = $("interactionTrigger");
+    const interactionLabel = $("interactionLabel");
+    const interactionMenu = $("interactionMenu");
+    const interactionOptions = Array.from(interactionMenu.querySelectorAll(".select-option"));
+    const webSearch = $("webSearch");
+    const generateBtn = $("generateBtn");
+    const loading = $("loading");
+    const progressPanel = $("progressPanel");
+    const progressText = $("progressText");
+    const progressBar = $("progressBar");
+    const errorBox = $("error");
+    const result = $("result");
+    const preview = $("preview");
+    const openLink = $("openLink");
+    const saveBtn = $("saveBtn");
+    const deployBtn = $("deployBtn");
+    const refineInput = $("refineInput");
+    const refineBtn = $("refineBtn");
+    const deployResult = $("deployResult");
+    const modelUsed = $("modelUsed");
+    const sources = $("sources");
+    const sourcesToggle = $("sourcesToggle");
+    const sourceList = $("sourceList");
+    const historyList = $("historyList");
+    const clearHistoryBtn = $("clearHistoryBtn");
 
     let currentFilename = null;
     let currentHtml = "";
+    let currentSearchResults = [];
     let currentBlobUrl = "";
     let activeHistoryId = null;
-    let progressTimer = null;
+    let hideProgressTimer = null;
+    let visualProgressTimer = null;
+    let visualProgress = 0;
 
-    function updateModel(value) {
-      const option = modelOptions.find((item) => item.dataset.value === value) || modelOptions[0];
-      modelSelect.value = option.dataset.value;
-      modelLabel.innerHTML = option.innerHTML;
-      modelOptions.forEach((item) => {
-        item.classList.toggle("is-active", item === option);
-      });
-      modelMenu.classList.remove("is-open");
+    const STAGE_PROGRESS = {
+      queued: 4,
+      validating: 10,
+      searching: 28,
+      preparing: 42,
+      generating: 86,
+      saving: 94,
+      completed: 100,
+      failed: 100
+    };
+
+    function updateSelect(select, label, menu, options, value) {
+      const option = options.find((item) => item.dataset.value === value) || options[0];
+      select.value = option.dataset.value;
+      label.innerHTML = option.innerHTML;
+      options.forEach((item) => item.classList.toggle("is-active", item === option));
+      menu.classList.remove("is-open");
     }
 
-    function updateStyle(value) {
-      const option = styleOptions.find((item) => item.dataset.value === value) || styleOptions[0];
-      styleSelect.value = option.dataset.value;
-      styleLabel.innerHTML = option.innerHTML;
-      styleOptions.forEach((item) => {
-        item.classList.toggle("is-active", item === option);
-      });
-      styleMenu.classList.remove("is-open");
-    }
+    function updateModel(value) { updateSelect(modelSelect, modelLabel, modelMenu, modelOptions, value); }
+    function updateStyle(value) { updateSelect(styleSelect, styleLabel, styleMenu, styleOptions, value); }
+    function updateInteraction(value) { updateSelect(interactionSelect, interactionLabel, interactionMenu, interactionOptions, value); }
 
     modelTrigger.addEventListener("click", () => {
       modelMenu.classList.toggle("is-open");
       styleMenu.classList.remove("is-open");
+      interactionMenu.classList.remove("is-open");
     });
-
     styleTrigger.addEventListener("click", () => {
       styleMenu.classList.toggle("is-open");
       modelMenu.classList.remove("is-open");
+      interactionMenu.classList.remove("is-open");
     });
-
-    modelOptions.forEach((option) => {
-      option.addEventListener("click", () => updateModel(option.dataset.value));
+    interactionTrigger.addEventListener("click", () => {
+      interactionMenu.classList.toggle("is-open");
+      modelMenu.classList.remove("is-open");
+      styleMenu.classList.remove("is-open");
     });
-
-    styleOptions.forEach((option) => {
-      option.addEventListener("click", () => updateStyle(option.dataset.value));
-    });
-
+    modelOptions.forEach((option) => option.addEventListener("click", () => updateModel(option.dataset.value)));
+    styleOptions.forEach((option) => option.addEventListener("click", () => updateStyle(option.dataset.value)));
+    interactionOptions.forEach((option) => option.addEventListener("click", () => updateInteraction(option.dataset.value)));
     document.addEventListener("click", (event) => {
-      if (!modelWrap.contains(event.target)) {
-        modelMenu.classList.remove("is-open");
-      }
-      if (!styleWrap.contains(event.target)) {
-        styleMenu.classList.remove("is-open");
-      }
+      if (!modelWrap.contains(event.target)) modelMenu.classList.remove("is-open");
+      if (!styleWrap.contains(event.target)) styleMenu.classList.remove("is-open");
+      if (!interactionWrap.contains(event.target)) interactionMenu.classList.remove("is-open");
     });
-
     updateModel(modelSelect.value);
     updateStyle(styleSelect.value);
+    updateInteraction(interactionSelect.value);
 
-    function setProgress(text, percent) {
-      progressText.textContent = text;
-      progressBar.style.width = `${percent}%`;
+    async function fetchJson(url, options) {
+      const response = await fetch(url, options);
+      const text = await response.text();
+      const contentType = response.headers.get("content-type") || "";
+      let data = null;
+
+      if (text && contentType.includes("application/json")) {
+        data = JSON.parse(text);
+      } else if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch {
+          const previewText = text.replace(/\s+/g, " ").slice(0, 120);
+          throw new Error(`服务器没有返回 JSON，可能是接口不存在、服务未更新或部署未完成。返回内容：${previewText}`);
+        }
+      } else {
+        data = {};
+      }
+
+      if (!response.ok) throw new Error(data.error || `请求失败：${response.status}`);
+      return data;
     }
 
-    function startProgress(useWebSearch) {
-      const steps = useWebSearch
-        ? [
-            ["正在整理需求...", 12],
-            ["正在联网搜索最新资料...", 32],
-            ["正在注入资料并生成网页...", 62],
-            ["正在保存预览结果...", 84]
-          ]
-        : [
-            ["正在整理需求...", 18],
-            ["正在生成网页代码...", 56],
-            ["正在保存预览结果...", 84]
-          ];
-      let index = 0;
-
+    function setProgress(text) { progressText.textContent = text; }
+    function setVisualProgress(value) {
+      visualProgress = Math.max(0, Math.min(100, value));
+      progressBar.style.setProperty("--progress-scale", (visualProgress / 100).toFixed(3));
+    }
+    function advanceVisualProgress(stage) {
+      const target = STAGE_PROGRESS[stage];
+      if (target == null || target <= visualProgress) return;
+      clearInterval(visualProgressTimer);
+      visualProgressTimer = setInterval(() => {
+        const remaining = target - visualProgress;
+        if (remaining <= 0.25) {
+          setVisualProgress(target);
+          clearInterval(visualProgressTimer);
+          return;
+        }
+        setVisualProgress(visualProgress + Math.max(0.2, remaining * 0.045));
+      }, 520);
+    }
+    function showProgress(text) {
+      clearTimeout(hideProgressTimer);
+      clearInterval(visualProgressTimer);
+      setVisualProgress(0);
       progressPanel.style.display = "block";
-      requestAnimationFrame(() => {
-        progressPanel.classList.add("is-visible");
-      });
-      progressBar.classList.remove("is-starting");
+      requestAnimationFrame(() => progressPanel.classList.add("is-visible"));
+      progressBar.classList.remove("is-starting", "is-running");
       void progressBar.offsetWidth;
       progressBar.classList.add("is-starting");
-      setProgress(steps[0][0], steps[0][1]);
-      clearInterval(progressTimer);
-      progressTimer = setInterval(() => {
-        index = Math.min(index + 1, steps.length - 1);
-        setProgress(steps[index][0], steps[index][1]);
-      }, useWebSearch ? 3800 : 3000);
+      requestAnimationFrame(() => setVisualProgress(2));
+      setTimeout(() => {
+        progressBar.classList.remove("is-starting");
+        progressBar.classList.add("is-running");
+      }, 900);
+      setProgress(text || "正在创建生成任务...");
+    }
+    function finishProgress(text) {
+      clearInterval(visualProgressTimer);
+      setVisualProgress(100);
+      progressBar.classList.remove("is-running", "is-starting");
+      setProgress(text);
+      hideProgressTimer = setTimeout(() => {
+        progressPanel.classList.remove("is-visible");
+        progressPanel.style.display = "none";
+        setVisualProgress(0);
+      }, 900);
     }
 
-    function finishProgress(text, percent) {
-      clearInterval(progressTimer);
-      progressTimer = null;
-      setProgress(text, percent);
+    async function waitForGenerateJob(jobId) {
+      while (true) {
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        const status = await fetchJson(`/generate-status/${jobId}`);
+        if (status.stageLabel) setProgress(status.stageLabel);
+        advanceVisualProgress(status.stage);
+        if (status.status === "completed") return status.result;
+        if (status.status === "failed") throw new Error(status.error || "生成失败");
+      }
+    }
+
+    function showResultData(resultData, sourceMode = "url") {
+      currentFilename = resultData.filename;
+      currentHtml = resultData.html || "";
+      currentSearchResults = resultData.searchResults || [];
+      if (sourceMode === "srcdoc") {
+        preview.removeAttribute("src");
+        preview.srcdoc = currentHtml;
+        openLink.href = createBlobUrl(currentHtml);
+      } else {
+        preview.removeAttribute("srcdoc");
+        preview.src = resultData.url;
+        openLink.href = resultData.url;
+      }
+      saveBtn.style.display = "inline-block";
+      deployBtn.style.display = "inline-block";
+      modelUsed.textContent = resultData.modelLabel ? `实际调用：${resultData.modelLabel} (${resultData.modelUsed})` : "";
+      renderSources(currentSearchResults);
+      result.style.display = "block";
+      result.classList.add("is-visible");
     }
 
     function renderSources(searchResults) {
       sourceList.innerHTML = "";
       sources.classList.remove("is-open");
-
-      if (!searchResults || searchResults.length === 0) {
+      if (!searchResults || !searchResults.length) {
         sources.style.display = "none";
         return;
       }
-
-      searchResults.forEach((item) => {
+      for (const item of searchResults) {
         const row = document.createElement("div");
         row.className = "source-item";
         const meta = [item.freshnessLabel, item.publishedDate].filter(Boolean).join(" / ");
-        const dateText = meta ? ` <span>(${meta})</span>` : "";
-        const link = item.url
-          ? `<a href="${item.url}" target="_blank" rel="noopener noreferrer">${item.title}</a>`
-          : item.title;
-
-        row.innerHTML = `${item.index}. ${link}${dateText}`;
+        const link = item.url ? `<a href="${item.url}" target="_blank" rel="noopener noreferrer">${item.title}</a>` : item.title;
+        row.innerHTML = `${item.index}. ${link}${meta ? ` <span>(${meta})</span>` : ""}`;
         sourceList.appendChild(row);
-      });
-
+      }
       sources.style.display = "block";
     }
-
-    sourcesToggle.addEventListener("click", () => {
-      sources.classList.toggle("is-open");
-    });
+    sourcesToggle.addEventListener("click", () => sources.classList.toggle("is-open"));
 
     function getHistory() {
-      try {
-        return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-      } catch {
-        return [];
-      }
+      try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; }
     }
-
-    function setHistory(items) {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, HISTORY_LIMIT)));
-    }
-
+    function setHistory(items) { localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, HISTORY_LIMIT))); }
     function saveHistoryItem(item) {
-      const items = getHistory().filter((historyItem) => historyItem.id !== item.id);
-      items.unshift(item);
-      setHistory(items);
+      setHistory([item, ...getHistory().filter((historyItem) => historyItem.id !== item.id)]);
       renderHistory();
     }
-
     function deleteHistoryItem(id) {
       const row = document.querySelector(`[data-history-id="${id}"]`);
       const removeItem = () => {
         setHistory(getHistory().filter((item) => item.id !== id));
-
-        if (activeHistoryId === id) {
-          retractHistoryItem();
-          return;
-        }
-
+        if (activeHistoryId === id) return retractHistoryItem();
         renderHistory();
       };
-
-      if (!row) {
-        removeItem();
-        return;
-      }
-
+      if (!row) return removeItem();
       row.style.maxHeight = `${row.offsetHeight}px`;
-      requestAnimationFrame(() => {
-        row.classList.add("is-removing");
-      });
+      requestAnimationFrame(() => row.classList.add("is-removing"));
       setTimeout(removeItem, 240);
     }
-
     function createBlobUrl(html) {
-      if (currentBlobUrl) {
-        URL.revokeObjectURL(currentBlobUrl);
-      }
+      if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
       currentBlobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
       return currentBlobUrl;
     }
-
     function downloadHtml(html, filename) {
-      if (!html) {
-        return;
-      }
-
+      if (!html) return;
       const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
       const link = document.createElement("a");
       link.href = url;
@@ -891,14 +661,15 @@
       link.remove();
       URL.revokeObjectURL(url);
     }
-
     function restoreHistoryItem(item) {
       activeHistoryId = item.id;
       currentFilename = item.filename;
       currentHtml = item.html || "";
+      currentSearchResults = item.searchResults || [];
       promptInput.value = item.prompt || "";
       updateModel(item.modelUsed || "deepseek-chat");
       updateStyle(item.style || "auto");
+      updateInteraction(item.interaction || "standard");
       preview.removeAttribute("src");
       preview.srcdoc = currentHtml;
       openLink.href = createBlobUrl(currentHtml);
@@ -906,16 +677,17 @@
       deployBtn.style.display = item.filename ? "inline-block" : "none";
       modelUsed.textContent = item.modelLabel ? `实际调用：${item.modelLabel} (${item.modelUsed})` : "";
       deployResult.textContent = "已从历史记录恢复。";
-      renderSources(item.searchResults || []);
+      renderSources(currentSearchResults);
       result.style.display = "block";
       result.classList.add("is-visible");
       renderHistory();
     }
-
     function retractHistoryItem() {
       activeHistoryId = null;
       currentFilename = null;
       currentHtml = "";
+      currentSearchResults = [];
+      refineInput.value = "";
       preview.removeAttribute("src");
       preview.removeAttribute("srcdoc");
       openLink.href = "#";
@@ -928,66 +700,47 @@
       result.style.display = "none";
       renderHistory();
     }
-
     function renderHistory() {
       const items = getHistory();
       historyList.innerHTML = "";
-
       if (!items.length) {
         historyList.innerHTML = '<div class="history-empty">还没有历史记录。生成网页后会自动保存到这里。</div>';
         return;
       }
-
-      items.forEach((item) => {
+      for (const item of items) {
         const row = document.createElement("div");
         row.className = "history-item";
         row.dataset.historyId = item.id;
-
-        const title = document.createElement("div");
-        title.innerHTML = `
-          <div class="history-title">${item.prompt || "未命名网页"}</div>
-          <div class="history-meta">${item.modelLabel || "未知模型"} · ${new Date(item.createdAt).toLocaleString()}</div>
+        row.innerHTML = `
+          <div>
+            <div class="history-title">${item.prompt || "未命名网页"}</div>
+            <div class="history-meta">${item.modelLabel || "未知模型"} · ${new Date(item.createdAt).toLocaleString()}</div>
+          </div>
+          <div class="history-actions"></div>
         `;
-
-        const actions = document.createElement("div");
-        actions.className = "history-actions";
-
+        const actions = row.querySelector(".history-actions");
         const openBtn = document.createElement("button");
         openBtn.className = "small-btn ghost-btn";
         openBtn.type = "button";
         openBtn.textContent = activeHistoryId === item.id ? "收回" : "打开";
-        openBtn.addEventListener("click", () => {
-          if (activeHistoryId === item.id) {
-            retractHistoryItem();
-          } else {
-            restoreHistoryItem(item);
-          }
-        });
-
+        openBtn.addEventListener("click", () => activeHistoryId === item.id ? retractHistoryItem() : restoreHistoryItem(item));
         const saveHistoryBtn = document.createElement("button");
         saveHistoryBtn.className = "small-btn";
         saveHistoryBtn.type = "button";
         saveHistoryBtn.textContent = "保存";
         saveHistoryBtn.addEventListener("click", () => downloadHtml(item.html, item.filename || "ai-page.html"));
-
         const deleteBtn = document.createElement("button");
         deleteBtn.className = "small-btn ghost-btn";
         deleteBtn.type = "button";
         deleteBtn.textContent = "删除";
         deleteBtn.addEventListener("click", () => deleteHistoryItem(item.id));
-
-        actions.appendChild(openBtn);
-        actions.appendChild(saveHistoryBtn);
-        actions.appendChild(deleteBtn);
-        row.appendChild(title);
-        row.appendChild(actions);
+        actions.append(openBtn, saveHistoryBtn, deleteBtn);
         historyList.appendChild(row);
-      });
+      }
     }
 
     generateBtn.addEventListener("click", async () => {
       const prompt = promptInput.value.trim();
-
       if (!prompt) {
         errorBox.style.display = "block";
         errorBox.textContent = "先输入你想做什么网页。";
@@ -998,125 +751,130 @@
       activeHistoryId = null;
       generateBtn.textContent = webSearch.checked ? "搜索并生成中..." : "生成中...";
       loading.style.display = "block";
-      startProgress(webSearch.checked);
+      showProgress("正在创建生成任务...");
       errorBox.style.display = "none";
       deployResult.textContent = "";
       result.style.display = "none";
 
       try {
-        const response = await fetch("/generate", {
+        const data = await fetchJson("/generate-job", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            prompt,
-            model: modelSelect.value,
-            style: styleSelect.value,
-            webSearch: webSearch.checked
-          })
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, model: modelSelect.value, style: styleSelect.value, interaction: interactionSelect.value, webSearch: webSearch.checked })
         });
+        setProgress(data.stageLabel || "正在创建生成任务...");
+        advanceVisualProgress(data.stage);
+        const resultData = await waitForGenerateJob(data.jobId);
 
-        const contentType = response.headers.get("content-type") || "";
-        const data = contentType.includes("application/json")
-          ? await response.json()
-          : { error: "服务返回的不是 JSON，可能是接口超时或服务未正确启动。" };
-
-        if (!response.ok) {
-          throw new Error(data.error || "生成失败");
-        }
-
-        currentFilename = data.filename;
-        currentHtml = data.html || "";
-        preview.removeAttribute("srcdoc");
-        preview.src = data.url;
-        openLink.href = data.url;
-        saveBtn.style.display = "inline-block";
-        deployBtn.style.display = "inline-block";
-        modelUsed.textContent = data.modelLabel ? `实际调用：${data.modelLabel} (${data.modelUsed})` : "";
-        renderSources(data.searchResults);
-
-        if (data.searchError) {
-          deployResult.textContent = data.searchError;
-        }
-
+        showResultData(resultData);
+        if (resultData.searchError) deployResult.textContent = resultData.searchError;
         saveHistoryItem({
-          id: `${Date.now()}-${data.filename}`,
+          id: `${Date.now()}-${resultData.filename}`,
           prompt,
-          filename: data.filename,
-          url: data.url,
+          filename: resultData.filename,
+          url: resultData.url,
           html: currentHtml,
-          modelUsed: data.modelUsed,
-          modelLabel: data.modelLabel,
+          modelUsed: resultData.modelUsed,
+          modelLabel: resultData.modelLabel,
           style: styleSelect.value,
-          searchResults: data.searchResults || [],
+          interaction: interactionSelect.value,
+          searchResults: resultData.searchResults || [],
           createdAt: Date.now()
         });
-
-        finishProgress("生成完成，正在展示预览...", 100);
+        finishProgress("生成完成，正在展示预览...");
         result.style.display = "block";
+        result.classList.add("is-visible");
       } catch (err) {
-        finishProgress("生成失败，请查看错误信息。", 100);
+        finishProgress("生成失败，请查看错误信息。");
         errorBox.style.display = "block";
         errorBox.textContent = err.message;
       } finally {
         generateBtn.disabled = false;
         generateBtn.textContent = "生成网页";
         loading.style.display = "none";
-        setTimeout(() => {
-          if (!generateBtn.disabled) {
-            progressPanel.classList.remove("is-visible");
-            progressPanel.style.display = "none";
-            progressBar.classList.remove("is-starting");
-          }
-        }, 900);
       }
     });
 
-    saveBtn.addEventListener("click", () => {
-      downloadHtml(currentHtml, currentFilename || "ai-page.html");
-    });
+    saveBtn.addEventListener("click", () => downloadHtml(currentHtml, currentFilename || "ai-page.html"));
+    refineBtn.addEventListener("click", async () => {
+      const instruction = refineInput.value.trim();
+      if (!currentHtml) {
+        deployResult.textContent = "还没有可修改的网页。";
+        return;
+      }
+      if (!instruction) {
+        deployResult.textContent = "先输入你想怎么修改当前网页。";
+        refineInput.focus();
+        return;
+      }
 
-    clearHistoryBtn.addEventListener("click", () => {
-      setHistory([]);
-      renderHistory();
-    });
+      refineBtn.disabled = true;
+      generateBtn.disabled = true;
+      refineBtn.textContent = "正在修改...";
+      loading.style.display = "block";
+      showProgress("正在准备修改当前网页...");
+      errorBox.style.display = "none";
+      deployResult.textContent = "";
 
+      try {
+        const data = await fetchJson("/refine-job", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            instruction,
+            html: currentHtml,
+            model: modelSelect.value,
+            style: styleSelect.value,
+            interaction: interactionSelect.value,
+            searchResults: currentSearchResults
+          })
+        });
+        setProgress(data.stageLabel || "正在创建修改任务...");
+        advanceVisualProgress(data.stage);
+        const resultData = await waitForGenerateJob(data.jobId);
+        const originalPrompt = promptInput.value.trim() || "未命名网页";
+        showResultData(resultData);
+        saveHistoryItem({
+          id: `${Date.now()}-${resultData.filename}`,
+          prompt: `${originalPrompt}（修改：${instruction}）`,
+          filename: resultData.filename,
+          url: resultData.url,
+          html: currentHtml,
+          modelUsed: resultData.modelUsed,
+          modelLabel: resultData.modelLabel,
+          style: styleSelect.value,
+          interaction: interactionSelect.value,
+          searchResults: currentSearchResults,
+          createdAt: Date.now()
+        });
+        refineInput.value = "";
+        finishProgress("修改完成，正在更新预览...");
+      } catch (err) {
+        finishProgress("修改失败，请查看错误信息。");
+        errorBox.style.display = "block";
+        errorBox.textContent = err.message;
+      } finally {
+        refineBtn.disabled = false;
+        generateBtn.disabled = false;
+        refineBtn.textContent = "基于当前结果修改";
+        loading.style.display = "none";
+      }
+    });
+    clearHistoryBtn.addEventListener("click", () => { setHistory([]); retractHistoryItem(); });
     deployBtn.addEventListener("click", async () => {
       if (!currentFilename) {
         deployResult.textContent = "还没有可部署的网页。";
         return;
       }
-
       deployBtn.disabled = true;
       deployBtn.textContent = "正在发布...";
-
       try {
-        const response = await fetch("/deploy-netlify", {
+        const data = await fetchJson("/deploy-netlify", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            filename: currentFilename
-          })
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: currentFilename })
         });
-
-        const contentType = response.headers.get("content-type") || "";
-        const data = contentType.includes("application/json")
-          ? await response.json()
-          : { error: "服务返回的不是 JSON，可能是接口超时或服务未正确启动。" };
-
-        if (!response.ok) {
-          throw new Error(data.error || "部署失败");
-        }
-
-        deployResult.innerHTML = `
-          已发布：
-          <a href="${data.deployUrl || data.siteUrl}" target="_blank" rel="noopener noreferrer">
-            ${data.deployUrl || data.siteUrl}
-          </a>
-        `;
+        deployResult.innerHTML = `已发布：<a href="${data.deployUrl || data.siteUrl}" target="_blank" rel="noopener noreferrer">${data.deployUrl || data.siteUrl}</a>`;
       } catch (err) {
         deployResult.textContent = err.message;
       } finally {

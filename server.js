@@ -1,6 +1,7 @@
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const OpenAI = require("openai");
 const AdmZip = require("adm-zip");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
@@ -8,80 +9,93 @@ require("dotenv").config({ path: path.join(__dirname, ".env") });
 const app = express();
 const PORT = process.env.PORT || 3000;
 const OUTPUT_DIR = path.join(__dirname, "outputs");
+
 const SEARCH_RESULT_LIMIT = 5;
-const SEARCH_MERGED_LIMIT = 8;
+const SEARCH_MERGED_LIMIT = 12;
 const SEARCH_TIMEOUT_MS = 8000;
 const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
-const SEARCH_TIERS = ["week", "year"];
+const JOB_TTL_MS = 30 * 60 * 1000;
+const SEARCH_TIERS = ["week", "year", "fiveYears"];
+const MAX_OUTPUT_TOKENS = Number(process.env.MAX_OUTPUT_TOKENS || 8192);
+const PATCH_OUTPUT_TOKENS = Number(process.env.PATCH_OUTPUT_TOKENS || 4096);
+
 const searchCache = new Map();
 const inFlightSearches = new Map();
+const generateJobs = new Map();
 
 const MODEL_OPTIONS = {
-  "deepseek-chat": {
-    label: "快速模式",
-    temperature: 0.8
-  },
-  "deepseek-reasoner": {
-    label: "思考模式"
-  },
-  "deepseek-v4-pro": {
-    label: "研究模式"
-  }
+  "deepseek-chat": { label: "快速模式", temperature: 0.8 },
+  "deepseek-reasoner": { label: "思考模式" },
+  "deepseek-v4-pro": { label: "研究模式" }
 };
 
 const FRESHNESS_OPTIONS = {
-  day: {
-    label: "最近 24 小时",
-    brave: "pd",
-    serperTbs: "qdr:d"
-  },
-  week: {
-    label: "最近 7 天",
-    brave: "pw",
-    serperTbs: "qdr:w"
-  },
-  month: {
-    label: "最近 30 天",
-    brave: "pm",
-    serperTbs: "qdr:m"
-  },
-  year: {
-    label: "最近一年",
-    brave: "py",
-    serperTbs: "qdr:y"
-  },
-  any: {
-    label: "不限时间",
-    brave: null,
-    serperTbs: null
-  }
+  week: { label: "最近 7 天", brave: "pw", serperTbs: "qdr:w", days: 7, queryHint: "最近7天" },
+  year: { label: "最近一年", brave: "py", serperTbs: "qdr:y", days: 365, queryHint: "最近一年" },
+  fiveYears: { label: "最近五年", braveDateRange: true, serperDateRange: true, days: 365 * 5, queryHint: "最近五年" },
+  any: { label: "不限时间", brave: null, serperTbs: null, queryHint: "" }
 };
 
 const STYLE_OPTIONS = {
   auto: {
     label: "自动风格",
-    prompt: "根据用户主题自动选择最合适的视觉风格。必须先判断页面类型，再选择差异化版式：产品/品牌页用强首屏和功能分区，榜单/资讯页用编辑台式布局，工具页用操作区+结果区，报告页用摘要+图表+洞察结构。"
+    prompt:
+      "根据主题自由选择最有表现力的视觉方向。先判断页面类型，再设计独特结构；可使用轮盘、贴纸、浮层、仪表盘、时间轴、分屏叙事、对比矩阵、地图感信息区等组件，但必须贴合主题。"
   },
   minimal: {
     label: "极简高级",
-    prompt: "采用极简高级风格：使用大留白、非对称首屏、少量精致分割线、大字号标题和克制色彩。避免密集卡片；优先使用宽幅信息区、横向对比区、精选重点区和简洁时间线。"
+    prompt:
+      "极简高级不是空白卡片。使用非对称留白、精细分割线、浮动编号、窄栏注释、横向大标题、柔和渐变底纹或细腻纹理背景。内容展示要像高端品牌册，避免一排排方框。"
   },
   tech: {
     label: "科技未来",
-    prompt: "采用科技未来风格：使用数据面板、指标条、分层网格、发光边线、终端/控制台感模块和动态状态指示。不要只做普通卡片；至少包含一个可视化区域，如指标矩阵、流程图、雷达式亮点或交互筛选面板。"
+    prompt:
+      "使用未来感信息架构：仪表盘、雷达/环形指标、扫描线、命令台、HUD 浮层、动态状态灯、模块化数据岛。背景不能是纯色，必须有网格、光晕、扫描或渐变层次。"
   },
   business: {
     label: "商务专业",
-    prompt: "采用商务专业风格：使用清晰导航、关键指标摘要、表格/对比矩阵、流程步骤、风险提示或行动区。版式要像成熟 SaaS/咨询报告，信息密度适中，避免营销海报式空泛大卡片。"
+    prompt:
+      "使用成熟商业页面结构：关键结论区、KPI 带、对比矩阵、流程图、风险/机会分栏、决策摘要、行动区。背景可用浅色分层、细网格或柔和品牌色块，不能只有白底卡片列表。"
   },
   magazine: {
     label: "杂志叙事",
-    prompt: "采用杂志叙事风格：使用强标题、导语、分栏、侧边摘要、章节编号、引用块、编辑精选和节奏化长短内容。不要使用等宽卡片墙；要像专题杂志页面，有故事线和阅读节奏。"
+    prompt:
+      "使用杂志编辑版式：大标题、导语、跨栏章节、侧边批注、引用块、编号目录、专题封面感首屏、错落图片占位/色块。背景要有纸张纹理、渐变色块或版面层次。"
   },
   playful: {
     label: "活泼趣味",
-    prompt: "采用活泼趣味风格：使用轻快配色、贴纸感标签、弧形/波浪分区、互动按钮、随机/抽取/切换等轻交互。避免单调方框堆叠；可以使用非规则布局、气泡信息、任务清单或游戏化进度。"
+    prompt:
+      "使用有想象力的趣味组件：互动轮盘、贴纸标签、徽章、气泡、任务卡、抽取按钮、弧形分区、波浪背景、游戏化进度。必须至少包含一个趣味交互或动态展示。"
   }
+};
+
+const INTERACTION_OPTIONS = {
+  standard: {
+    label: "标准交互",
+    prompt:
+      "加入适量实用交互：标签切换、展开折叠、筛选、排序、复制、简单表单反馈等。交互数量适中，优先保证稳定可用。"
+  },
+  playground: {
+    label: "强交互",
+    prompt:
+      "把页面做得更像可操作工具：包含更丰富的筛选、弹窗、对比切换、收藏/高亮、复制按钮、展开详情，并至少包含一个核心互动工具，例如计算器、推荐器、轮盘、抽取器、预算筛选、对比面板、问答向导或配置生成器。每个交互都必须真实可用并提供清晰反馈。"
+  },
+  light: {
+    label: "轻量交互",
+    prompt:
+      "只保留轻量但有用的交互：展开/收起、标签切换、复制、简单筛选或按钮反馈。避免复杂脚本，优先加载快、稳定和清爽。"
+  }
+};
+
+const STAGE_LABELS = {
+  queued: "正在创建生成任务...",
+  validating: "正在检查需求和模型...",
+  searching: "正在联网搜索最新资料...",
+  preparing: "正在整理资料并注入生成规则...",
+  generating: "正在等待 AI 生成完整网页...",
+  saving: "正在保存预览结果...",
+  completed: "生成完成，正在展示预览...",
+  failed: "生成失败，请查看错误信息。"
 };
 
 const client = new OpenAI({
@@ -90,27 +104,132 @@ const client = new OpenAI({
 });
 
 app.use(express.json({ limit: "10mb" }));
-app.use(express.static("public"));
-app.use("/outputs", express.static("outputs"));
+app.use(express.static("public", { maxAge: process.env.NODE_ENV === "production" ? "1h" : 0 }));
+app.use("/outputs", express.static("outputs", { maxAge: "10m" }));
 
-if (!fs.existsSync(OUTPUT_DIR)) {
-  fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+if (!fs.existsSync(OUTPUT_DIR)) fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+
+app.get("/health", (req, res) => {
+  res.json({ ok: true, app: "ai-web-maker", time: new Date().toISOString() });
+});
+
+function setStage(job, stage) {
+  if (!job) return;
+  job.stage = stage;
+  job.stageLabel = STAGE_LABELS[stage] || stage;
+  job.updatedAt = Date.now();
 }
 
-function cleanHtml(text) {
+function cleanHtml(text = "") {
+  return text.replace(/```html/gi, "").replace(/```/g, "").trim();
+}
+
+function cleanJson(text = "") {
   return text
-    .replace(/```html/gi, "")
+    .replace(/```json/gi, "")
     .replace(/```/g, "")
     .trim();
+}
+
+function parsePatchResponse(text) {
+  const cleaned = cleanJson(text);
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error("局部修改失败：AI 没有返回可用的 JSON 补丁。");
+  }
+
+  let data;
+  try {
+    data = JSON.parse(cleaned.slice(start, end + 1));
+  } catch (error) {
+    throw new Error(`局部修改失败：补丁 JSON 格式错误：${error.message}`);
+  }
+
+  if (!Array.isArray(data.patches) || !data.patches.length) {
+    throw new Error("局部修改失败：AI 没有给出任何可应用的补丁。");
+  }
+
+  return data.patches;
+}
+
+function applyHtmlPatches(html, patches) {
+  let updated = html;
+  const limitedPatches = patches.slice(0, 12);
+
+  for (const patch of limitedPatches) {
+    const find = typeof patch.find === "string" ? patch.find : "";
+    const replace = typeof patch.replace === "string" ? patch.replace : "";
+
+    if (!find) throw new Error("局部修改失败：补丁缺少 find 字段。");
+    if (!updated.includes(find)) {
+      throw new Error("局部修改失败：补丁片段没有匹配到当前 HTML，请换一种更小的修改要求再试。");
+    }
+
+    updated = updated.replace(find, replace);
+  }
+
+  return updated;
+}
+
+function assertInteractiveHtml(html) {
+  if (!/<\/html>\s*$/i.test(html)) {
+    throw new Error("生成结果不完整，HTML 没有正常结束。请重试，或减少一次修改的内容。");
+  }
+
+  const scriptOpenCount = (html.match(/<script\b[^>]*>/gi) || []).length;
+  const scriptCloseCount = (html.match(/<\/script>/gi) || []).length;
+  if (scriptOpenCount !== scriptCloseCount) {
+    throw new Error("生成结果不完整，脚本没有正常闭合。请重试，或减少一次修改的内容。");
+  }
+
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
+  for (const script of scripts) {
+    try {
+      new Function(script);
+    } catch (error) {
+      throw new Error(`生成结果里的脚本语法不完整或有错误：${error.message}`);
+    }
+  }
+
+  const hasScript = /<script[\s>]/i.test(html);
+  const interactiveHints = [
+    /<button[\s>]/i,
+    /<select[\s>]/i,
+    /<input[\s>]/i,
+    /data-action=/i,
+    /class=["'][^"']*(tab|modal|dropdown|accordion|filter|copy|random|calculator|carousel|wheel)/i
+  ];
+  const hasInteractiveElement = interactiveHints.some((pattern) => pattern.test(html));
+
+  if (hasInteractiveElement && !hasScript) {
+    throw new Error("生成结果包含交互控件，但缺少脚本逻辑。请重新生成或减少交互要求。");
+  }
 }
 
 function getFreshnessOption(value) {
   return FRESHNESS_OPTIONS[value] || FRESHNESS_OPTIONS.week;
 }
 
+function formatDateForQuery(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function formatDateForGoogleTbs(date) {
+  return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
+}
+
+function getDateRange(days) {
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(start.getDate() - days);
+  return { start, end };
+}
+
 function buildFreshQuery(query, freshness) {
-  const today = new Date().toISOString().slice(0, 10);
-  return freshness === "any" ? query : `${query} 最新 ${today}`;
+  const option = getFreshnessOption(freshness);
+  if (freshness === "any") return query;
+  return `${query} ${option.queryHint || "最新"} 最新 ${formatDateForQuery(new Date())}`;
 }
 
 function normalizeSearchResults(results) {
@@ -127,38 +246,24 @@ function normalizeSearchResults(results) {
 }
 
 function tagResults(results, freshness) {
-  const freshnessOption = getFreshnessOption(freshness);
-
-  return results.map((item) => ({
-    ...item,
-    freshness,
-    freshnessLabel: freshnessOption.label
-  }));
+  const freshnessLabel = getFreshnessOption(freshness).label;
+  return results.map((item) => ({ ...item, freshness, freshnessLabel }));
 }
 
 async function fetchJsonWithTimeout(url, options = {}, timeoutMs = SEARCH_TIMEOUT_MS) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-
   try {
-    const response = await fetch(url, {
-      ...options,
-      signal: controller.signal
-    });
+    const response = await fetch(url, { ...options, signal: controller.signal });
     const text = await response.text();
-    const data = text ? JSON.parse(text) : {};
-    return { response, data };
+    return { response, data: text ? JSON.parse(text) : {} };
   } finally {
     clearTimeout(timer);
   }
 }
 
 async function searchWithBrave(query, freshness) {
-  const apiKey = process.env.BRAVE_SEARCH_API_KEY;
-
-  if (!apiKey) {
-    return null;
-  }
+  if (!process.env.BRAVE_SEARCH_API_KEY) return null;
 
   const url = new URL("https://api.search.brave.com/res/v1/web/search");
   url.searchParams.set("q", query);
@@ -169,57 +274,42 @@ async function searchWithBrave(query, freshness) {
   url.searchParams.set("safesearch", "moderate");
 
   const freshnessOption = getFreshnessOption(freshness);
-  if (freshnessOption.brave) {
-    url.searchParams.set("freshness", freshnessOption.brave);
+  if (freshnessOption.brave) url.searchParams.set("freshness", freshnessOption.brave);
+  if (freshnessOption.braveDateRange && freshnessOption.days) {
+    const range = getDateRange(freshnessOption.days);
+    url.searchParams.set("freshness", `${formatDateForQuery(range.start)}to${formatDateForQuery(range.end)}`);
   }
 
   const { response, data } = await fetchJsonWithTimeout(url, {
     headers: {
       Accept: "application/json",
       "Accept-Encoding": "gzip",
-      "X-Subscription-Token": apiKey
+      "X-Subscription-Token": process.env.BRAVE_SEARCH_API_KEY
     }
   });
 
-  if (!response.ok) {
-    throw new Error(data?.error?.message || "Brave Search 搜索失败");
-  }
-
+  if (!response.ok) throw new Error(data?.error?.message || "Brave Search 搜索失败");
   return normalizeSearchResults(data.web?.results || []);
 }
 
 async function searchWithSerper(query, freshness) {
-  const apiKey = process.env.SERPER_API_KEY;
+  if (!process.env.SERPER_API_KEY) return null;
 
-  if (!apiKey) {
-    return null;
-  }
-
+  const body = { q: query, gl: "cn", hl: "zh-cn", num: SEARCH_RESULT_LIMIT };
   const freshnessOption = getFreshnessOption(freshness);
-  const body = {
-    q: query,
-    gl: "cn",
-    hl: "zh-cn",
-    num: SEARCH_RESULT_LIMIT
-  };
-
-  if (freshnessOption.serperTbs) {
-    body.tbs = freshnessOption.serperTbs;
+  if (freshnessOption.serperTbs) body.tbs = freshnessOption.serperTbs;
+  if (freshnessOption.serperDateRange && freshnessOption.days) {
+    const range = getDateRange(freshnessOption.days);
+    body.tbs = `cdr:1,cd_min:${formatDateForGoogleTbs(range.start)},cd_max:${formatDateForGoogleTbs(range.end)}`;
   }
 
   const { response, data } = await fetchJsonWithTimeout("https://google.serper.dev/search", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-API-KEY": apiKey
-    },
+    headers: { "Content-Type": "application/json", "X-API-KEY": process.env.SERPER_API_KEY },
     body: JSON.stringify(body)
   });
 
-  if (!response.ok) {
-    throw new Error(data?.message || "Serper 搜索失败");
-  }
-
+  if (!response.ok) throw new Error(data?.message || "Serper 搜索失败");
   return normalizeSearchResults(
     (data.organic || []).map((item) => ({
       title: item.title,
@@ -230,68 +320,58 @@ async function searchWithSerper(query, freshness) {
   );
 }
 
-async function searchWeb(query, freshness = "week") {
-  const trimmedQuery = buildFreshQuery(query.trim(), freshness);
+async function searchWeb(query, freshness) {
+  const finalQuery = buildFreshQuery(query.trim(), freshness);
+  if (!finalQuery) return [];
 
-  if (!trimmedQuery) {
-    return [];
-  }
-
-  const cacheKey = `${freshness}:${trimmedQuery}`;
+  const cacheKey = `${freshness}:${finalQuery}`;
   const cached = searchCache.get(cacheKey);
+  if (cached && Date.now() - cached.createdAt < SEARCH_CACHE_TTL_MS) return cached.results;
+  if (inFlightSearches.has(cacheKey)) return inFlightSearches.get(cacheKey);
 
-  if (cached && Date.now() - cached.createdAt < SEARCH_CACHE_TTL_MS) {
-    return cached.results;
-  }
-
-  if (inFlightSearches.has(cacheKey)) {
-    return inFlightSearches.get(cacheKey);
-  }
-
-  const searchPromise = (async () => {
-    const braveResults = await searchWithBrave(trimmedQuery, freshness);
+  const promise = (async () => {
+    const braveResults = await searchWithBrave(finalQuery, freshness);
     if (braveResults) {
       searchCache.set(cacheKey, { createdAt: Date.now(), results: braveResults });
       return braveResults;
     }
 
-    const serperResults = await searchWithSerper(trimmedQuery, freshness);
+    const serperResults = await searchWithSerper(finalQuery, freshness);
     if (serperResults) {
       searchCache.set(cacheKey, { createdAt: Date.now(), results: serperResults });
       return serperResults;
     }
 
     throw new Error("缺少搜索服务 Key。请在 .env 中配置 BRAVE_SEARCH_API_KEY 或 SERPER_API_KEY。");
-  })().finally(() => {
-    inFlightSearches.delete(cacheKey);
-  });
+  })().finally(() => inFlightSearches.delete(cacheKey));
 
-  inFlightSearches.set(cacheKey, searchPromise);
-  return searchPromise;
+  inFlightSearches.set(cacheKey, promise);
+  return promise;
 }
 
-function mergeSearchResults(resultGroups, limit = SEARCH_MERGED_LIMIT) {
+function mergeSearchResults(groups) {
   const seen = new Set();
   const merged = [];
+  const addItem = (item) => {
+    const normalizedTitle = (item.title || "").replace(/\s+/g, "").toLowerCase();
+    const keys = [item.url, normalizedTitle].filter(Boolean);
+    if (!keys.length || keys.some((key) => seen.has(key))) return false;
 
-  for (const group of resultGroups) {
+    keys.forEach((key) => seen.add(key));
+    merged.push({ ...item, index: merged.length + 1 });
+    return true;
+  };
+
+  for (const group of groups) {
     for (const item of group) {
-      const normalizedTitle = (item.title || "").replace(/\s+/g, "").toLowerCase();
-      const keys = [item.url, normalizedTitle].filter(Boolean);
+      if (addItem(item)) break;
+    }
+  }
 
-      if (!keys.length || keys.some((key) => seen.has(key))) {
-        continue;
-      }
-
-      keys.forEach((key) => seen.add(key));
-      merged.push({
-        ...item,
-        index: merged.length + 1
-      });
-
-      if (merged.length >= limit) {
-        return merged;
-      }
+  for (const group of groups) {
+    for (const item of group) {
+      addItem(item);
+      if (merged.length >= SEARCH_MERGED_LIMIT) return merged;
     }
   }
 
@@ -302,42 +382,29 @@ async function searchWebLayered(query) {
   const settled = await Promise.all(
     SEARCH_TIERS.map(async (freshness) => {
       try {
-        const results = await searchWeb(query, freshness);
+        const results = tagResults(await searchWeb(query, freshness), freshness);
         return {
-          results: tagResults(results, freshness),
-          error: ""
+          freshness,
+          results,
+          error: results.length ? "" : `${getFreshnessOption(freshness).label}：未返回搜索结果`
         };
       } catch (error) {
-        return {
-          results: [],
-          error: `${getFreshnessOption(freshness).label}：${error.message}`
-        };
+        return { freshness, results: [], error: `${getFreshnessOption(freshness).label}：${error.message}` };
       }
     })
   );
 
-  const tierResults = settled.map((item) => item.results);
+  const results = mergeSearchResults(settled.map((item) => item.results));
   const errors = settled.map((item) => item.error).filter(Boolean);
-  const merged = mergeSearchResults(tierResults);
-
-  if (!merged.length && errors.length) {
-    throw new Error(errors.join("；"));
-  }
-
-  return {
-    results: merged,
-    errors
-  };
+  if (!results.length && errors.length) throw new Error(errors.join("；"));
+  return { results, errors };
 }
 
 function buildSearchContext(results) {
-  if (!results.length) {
-    return "未搜索到可用资料。";
-  }
-
+  if (!results.length) return "未搜索到可用资料。";
   return results
-    .map((item) => {
-      return [
+    .map((item) =>
+      [
         `资料 ${item.index}`,
         item.freshnessLabel ? `搜索范围：${item.freshnessLabel}` : "",
         `标题：${item.title}`,
@@ -346,56 +413,56 @@ function buildSearchContext(results) {
         item.description ? `摘要：${item.description}` : ""
       ]
         .filter(Boolean)
-        .join("\n");
-    })
+        .join("\n")
+    )
     .join("\n\n");
 }
 
-app.post("/generate", async (req, res) => {
-  try {
-    const userPrompt = req.body.prompt;
-    const selectedModel = req.body.model || "deepseek-chat";
-    const selectedStyle = req.body.style || "auto";
-    const useWebSearch = req.body.webSearch === true;
-    const today = new Date().toISOString().slice(0, 10);
-    const allowedModels = Object.keys(MODEL_OPTIONS);
+function normalizeInteractionOption(value) {
+  if (value === "rich") return "playground";
+  return INTERACTION_OPTIONS[value] ? value : "standard";
+}
 
-    if (!allowedModels.includes(selectedModel)) {
-      return res.status(400).json({ error: "不支持这个模型。" });
-    }
+function validateGenerateInput(body) {
+  const userPrompt = body.prompt;
+  const selectedModel = body.model || "deepseek-chat";
+  const selectedStyle = body.style || "auto";
+  const selectedInteraction = normalizeInteractionOption(body.interaction || "standard");
 
-    if (!STYLE_OPTIONS[selectedStyle]) {
-      return res.status(400).json({ error: "不支持这个页面风格。" });
-    }
+  if (!MODEL_OPTIONS[selectedModel]) throw new Error("不支持这个模型。");
+  if (!STYLE_OPTIONS[selectedStyle]) throw new Error("不支持这个页面风格。");
+  if (!INTERACTION_OPTIONS[selectedInteraction]) throw new Error("不支持这个交互选项。");
+  if (!userPrompt || !userPrompt.trim()) throw new Error("你还没输入需求。");
 
-    if (!userPrompt || !userPrompt.trim()) {
-      return res.status(400).json({ error: "你还没输入需求。" });
-    }
+  return { userPrompt, selectedModel, selectedStyle, selectedInteraction, useWebSearch: body.webSearch === true };
+}
 
-    let searchResults = [];
-    let searchContext = "";
-    let searchError = "";
+function validateRefineInput(body) {
+  const instruction = body.instruction;
+  const currentHtml = body.html;
+  const selectedModel = body.model || "deepseek-chat";
+  const selectedStyle = body.style || "auto";
+  const selectedInteraction = normalizeInteractionOption(body.interaction || "standard");
 
-    if (useWebSearch) {
-      try {
-        const layeredSearch = await searchWebLayered(userPrompt);
-        searchResults = layeredSearch.results;
-        searchError = layeredSearch.errors.join("；");
-        searchContext = buildSearchContext(searchResults);
-      } catch (error) {
-        searchError = error.message || "联网搜索超时，已跳过资料注入。";
-        searchContext = `联网搜索失败：${searchError}`;
-      }
-    }
+  if (!MODEL_OPTIONS[selectedModel]) throw new Error("不支持这个模型。");
+  if (!STYLE_OPTIONS[selectedStyle]) throw new Error("不支持这个页面风格。");
+  if (!INTERACTION_OPTIONS[selectedInteraction]) throw new Error("不支持这个交互选项。");
+  if (!currentHtml || !currentHtml.trim()) throw new Error("还没有可修改的网页。");
+  if (!instruction || !instruction.trim()) throw new Error("先输入你想怎么修改当前网页。");
+  if (currentHtml.length > 220000) throw new Error("当前网页太大，无法继续修改。");
 
-    const systemPrompt = `
+  return { instruction: instruction.trim(), currentHtml, selectedModel, selectedStyle, selectedInteraction };
+}
+
+function buildSystemPrompt(today, selectedStyle, selectedInteraction = "standard") {
+  return `
 你是一个高级前端网页生成器。用户会描述想要的网站，你只输出完整 HTML 文件代码。
 
 硬性要求：
 1. 只输出 HTML 代码，不要解释。
 2. 不要 Markdown，不要代码块符号。
 3. 必须是单文件 HTML，CSS 和 JS 都写在 HTML 里。
-4. 不要使用外部图片链接，不要生成危险代码。
+4. 不要使用外部图片链接，不要生成危险代码；如需图片，只能使用内联 SVG、CSS 图形、渐变纹理、图标化插画或数据可视化生成。
 5. 当前日期是 ${today}。任何“最新、今天、最近、当前”等表述都必须以这个日期和联网资料为准。
 
 高级质量规则：
@@ -404,145 +471,312 @@ app.post("/generate", async (req, res) => {
 3. 配色要根据用户主题选择，避免所有页面都使用同一种紫蓝渐变。
 4. 字体层级、间距、对比度要专业，正文必须易读，按钮文案必须清楚。
 5. 如果生成仪表盘、榜单、报告、产品页、活动页或工具页，要补齐用户自然期待的控件、状态和交互。
-6. 交互必须真实可用，按钮、筛选、切换、随机、复制、计算等功能如果出现在页面中，就要能运行。
+6. 交互必须真实可用，按钮、筛选、切换、弹窗、轮盘、标签页、折叠面板、随机、复制、计算等功能如果出现在页面中，就要能运行，不能只是视觉摆设。
 7. 动画要克制、顺滑，不要影响阅读和操作。
 8. 不要编造具体事实。资料不足时，在页面中明确提示“资料可能不完整”。
 9. 如果提供了联网资料，必须优先使用联网资料，不要用过时记忆替代。
 10. 对新闻、榜单、价格、政策、人物、产品、赛事等时效性内容，在页面文案中体现资料来源或更新时间。
 11. 最终 HTML 必须能直接打开使用，不能缺少闭合标签，不能包含代码块标记。
+12. 页面应根据主题自动添加合适的相关视觉素材：例如内联 SVG 缩略图、主题插画、产品/人物/地点/行业的抽象封面、图标化图片卡、数据缩略图或视觉海报。缩略图必须与内容相关，不能使用无意义占位图。
+
+交互可靠性规则：
+1. 如果页面中出现 button、select、input、textarea、tab、modal、dropdown、accordion、carousel、filter、copy、random、calculator 等交互元素，必须在同一个 HTML 文件的 <script> 中提供对应事件监听。
+2. 不要留下空的 onclick、href="#"、data-action 或只有 hover 效果的假交互；每个主要交互点击后都要有清晰的状态变化、内容变化、复制结果、筛选结果或提示反馈。
+3. JS 必须使用原生浏览器 API，不要依赖外部库；推荐把绑定逻辑放在 DOMContentLoaded 或 script 末尾，确保元素存在后再绑定。
+4. 修改 DOM 结构后，必须同步更新 JS 选择器，避免原本可用的交互因为 class/id 改名而失效。
+5. 输出前自查：所有可点击控件都有事件绑定，所有筛选/切换控件能改变页面，所有弹窗/展开面板能打开和关闭。
 
 版式强制要求：
 1. 禁止把主体内容做成连续的一排排相同方框。最多只能有一个重复卡片区域，其余区域必须使用不同版式。
 2. 至少使用 4 种不同内容结构，例如：强首屏、指标摘要、左右分栏、时间线、对比表、流程步骤、侧边栏、图表区、交互工具区、引用/洞察区。
-3. 首屏必须是定制化构图，不能只是居中标题加按钮；要根据主题包含背景层次、关键卖点、状态/数据/导航或行动入口。
-4. 如果内容适合数据表达，必须使用 CSS/HTML 做轻量可视化，例如条形图、进度环、排名条、指标矩阵或趋势卡，不要只写文字。
-5. 每个板块要有明确用途和不同视觉节奏，避免所有 section 都是同样的圆角矩形。
-6. 页面必须有完成度：包括头部/首屏、核心内容、辅助信息、结尾行动区或总结区。
+3. 首屏必须是定制化构图，不能只是居中标题加按钮。
+4. 如果内容适合数据表达，必须使用 CSS/HTML 做轻量可视化。
+5. 至少在 2 个关键区域加入主题相关缩略图或插画元素，例如首屏封面视觉、榜单条目缩略图、新闻卡片缩略图、产品图形、地图/趋势/流程插画。必须用内联 SVG 或 CSS 实现，不能引用外部图片。
+6. 每个板块要有明确用途和不同视觉节奏。
+7. 页面必须有完成度：包括头部/首屏、核心内容、辅助信息、结尾行动区或总结区。
 
 页面风格要求：
 ${STYLE_OPTIONS[selectedStyle].prompt}
+
+交互选项要求：
+${INTERACTION_OPTIONS[selectedInteraction].prompt}
+
+创意差异化强约束：
+1. 背景禁止使用单一纯色或只有普通线性渐变；必须有主题化层次，例如柔和光斑、网格、纸张纹理、波浪分区、地图感底纹、装饰贴纸、数据扫描线或品牌色块。
+2. 至少加入 2 个有记忆点的视觉组件，例如：互动轮盘、个性化贴纸、徽章云、浮动便签、雷达盘、趋势仪表、章节目录、时间轴、地图式信息块、对比滑块、任务清单或抽取器。
+3. 不同风格必须产生明显不同的版式和组件，不允许只是换颜色。
+4. 页面不能只是一列纵向 section。必须使用错落布局、分栏布局、浮层布局、横向滚动/标签切换、视觉锚点或非规则内容组。
+5. 如果用户没有指定具体内容，主动补齐合理内容模块，让页面像完整产品而不是模板草稿。
 `;
+}
 
-    const messages = [{ role: "system", content: systemPrompt }];
+async function generatePage(body, job = null) {
+  setStage(job, "validating");
+  const { userPrompt, selectedModel, selectedStyle, selectedInteraction, useWebSearch } = validateGenerateInput(body);
+  let searchResults = [];
+  let searchContext = "";
+  let searchError = "";
 
-    if (useWebSearch) {
-      messages.push({
-        role: "user",
-        content: `下面是刚刚联网搜索得到的资料。搜索策略：优先使用最近 7 天资料，同时补充最近一年资料。请优先依据最近 7 天资料生成页面；如果一周内资料不足，再参考最近一年资料。如果资料不足或搜索失败，请在页面里避免编造具体事实，并在页面中提示“资料可能不完整”。\n\n${searchContext}`
-      });
+  if (useWebSearch) {
+    setStage(job, "searching");
+    try {
+      const layeredSearch = await searchWebLayered(userPrompt);
+      searchResults = layeredSearch.results;
+      searchError = layeredSearch.errors.join("；");
+      searchContext = buildSearchContext(searchResults);
+    } catch (error) {
+      searchError = error.message || "联网搜索超时，已跳过资料注入。";
+      searchContext = `联网搜索失败：${searchError}`;
     }
+  }
 
-    messages.push({ role: "user", content: userPrompt });
+  setStage(job, "preparing");
+  const messages = [{ role: "system", content: buildSystemPrompt(new Date().toISOString().slice(0, 10), selectedStyle, selectedInteraction) }];
 
-    const completionPayload = {
-      model: selectedModel,
-      messages
-    };
-
-    if (MODEL_OPTIONS[selectedModel].temperature !== undefined) {
-      completionPayload.temperature = MODEL_OPTIONS[selectedModel].temperature;
-    }
-
-    console.log(
-      `Generating page with model=${selectedModel}, webSearch=${useWebSearch}, sources=${searchResults.length}`
-    );
-
-    const completion = await client.chat.completions.create(completionPayload);
-    const html = cleanHtml(completion.choices[0].message.content);
-    const filename = `page_${Date.now()}.html`;
-    const filepath = path.join(OUTPUT_DIR, filename);
-
-    await fs.promises.writeFile(filepath, html, "utf-8");
-
-    res.json({
-      success: true,
-      filename,
-      url: `/outputs/${filename}`,
-      html,
-      modelUsed: selectedModel,
-      modelLabel: MODEL_OPTIONS[selectedModel].label,
-      styleUsed: selectedStyle,
-      styleLabel: STYLE_OPTIONS[selectedStyle].label,
-      searchResults,
-      searchError
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({
-      error: error.message || "生成失败，请检查 API Key、余额、网络，或者模型名。"
+  if (useWebSearch) {
+    messages.push({
+      role: "user",
+      content: `下面是刚刚联网搜索得到的资料。搜索策略：固定搜索三个时间层级，优先级依次为最近 7 天、最近一年、最近五年。请优先依据最近 7 天资料生成页面；如果一周内资料不足，再参考最近一年资料；如果一年内资料仍不足，再参考最近五年资料。不同时间层级的资料可能同时出现，请优先使用更新时间更新、来源更可靠、与用户需求更相关的资料。如果资料不足或搜索失败，请在页面里避免编造具体事实，并在页面中提示“资料可能不完整”。\n\n${searchContext}`
     });
   }
+  messages.push({ role: "user", content: userPrompt });
+
+  const completionPayload = { model: selectedModel, messages, max_tokens: MAX_OUTPUT_TOKENS };
+  if (MODEL_OPTIONS[selectedModel].temperature !== undefined) {
+    completionPayload.temperature = MODEL_OPTIONS[selectedModel].temperature;
+  }
+
+  setStage(job, "generating");
+  console.log(`Generating page with model=${selectedModel}, style=${selectedStyle}, webSearch=${useWebSearch}, sources=${searchResults.length}`);
+  const completion = await client.chat.completions.create(completionPayload);
+
+  const html = cleanHtml(completion.choices[0].message.content);
+  assertInteractiveHtml(html);
+  const filename = `page_${Date.now()}.html`;
+  const filepath = path.join(OUTPUT_DIR, filename);
+
+  setStage(job, "saving");
+  await fs.promises.writeFile(filepath, html, "utf-8");
+
+  return {
+    success: true,
+    filename,
+    url: `/outputs/${filename}`,
+    html,
+    modelUsed: selectedModel,
+    modelLabel: MODEL_OPTIONS[selectedModel].label,
+    styleUsed: selectedStyle,
+    styleLabel: STYLE_OPTIONS[selectedStyle].label,
+    interactionUsed: selectedInteraction,
+    interactionLabel: INTERACTION_OPTIONS[selectedInteraction].label,
+    searchResults,
+    searchError
+  };
+}
+
+async function refinePage(body, job = null) {
+  setStage(job, "validating");
+  const { instruction, currentHtml, selectedModel, selectedStyle, selectedInteraction } = validateRefineInput(body);
+
+  setStage(job, "preparing");
+  const messages = [
+    {
+      role: "system",
+      content: `你是一个 HTML 局部补丁编辑器。你不能重写整页，只能返回 JSON 补丁。
+输出必须是严格 JSON，不能 Markdown，不能解释。
+JSON 格式：
+{
+  "patches": [
+    { "find": "当前 HTML 中一段必须完全匹配的原文", "replace": "替换后的新内容" }
+  ]
+}
+规则：
+1. find 必须是当前 HTML 中真实存在的连续原文，必须足够长，避免误替换。
+2. replace 只改用户要求相关的局部内容。
+3. 除非用户明确要求，不要替换整个 <body>、整个 <style>、整个 <script> 或整个 HTML。
+4. 如果需要新增交互，只替换相关 HTML 小片段和相关 JS 小片段；必须保留原有 JS 逻辑。
+5. 不要删除原本可用的事件监听、函数、按钮、筛选、弹窗、标签页、轮盘、复制、计算等交互。
+6. 如果改了 id/class/DOM，必须同时给出对应 JS 选择器补丁。
+7. 最多返回 12 个 patches。`
+    },
+    {
+      role: "user",
+      content: `修改要求：${instruction}
+页面风格偏好：${STYLE_OPTIONS[selectedStyle].label}
+交互偏好：${INTERACTION_OPTIONS[selectedInteraction].label} - ${INTERACTION_OPTIONS[selectedInteraction].prompt}
+
+当前完整 HTML：
+${currentHtml}`
+    }
+  ];
+
+  const completionPayload = { model: selectedModel, messages, max_tokens: PATCH_OUTPUT_TOKENS };
+  if (MODEL_OPTIONS[selectedModel].temperature !== undefined) {
+    completionPayload.temperature = Math.min(MODEL_OPTIONS[selectedModel].temperature, 0.2);
+  }
+
+  setStage(job, "generating");
+  console.log(`Patching page with model=${selectedModel}, style=${selectedStyle}`);
+  const completion = await client.chat.completions.create(completionPayload);
+
+  const patches = parsePatchResponse(completion.choices[0].message.content);
+  const html = applyHtmlPatches(currentHtml, patches);
+  assertInteractiveHtml(html);
+  const filename = `page_${Date.now()}.html`;
+  const filepath = path.join(OUTPUT_DIR, filename);
+
+  setStage(job, "saving");
+  await fs.promises.writeFile(filepath, html, "utf-8");
+
+  return {
+    success: true,
+    filename,
+    url: `/outputs/${filename}`,
+    html,
+    modelUsed: selectedModel,
+    modelLabel: MODEL_OPTIONS[selectedModel].label,
+    styleUsed: selectedStyle,
+    styleLabel: STYLE_OPTIONS[selectedStyle].label,
+    interactionUsed: selectedInteraction,
+    interactionLabel: INTERACTION_OPTIONS[selectedInteraction].label,
+    searchResults: Array.isArray(body.searchResults) ? body.searchResults : [],
+    searchError: ""
+  };
+}
+
+app.post("/generate", async (req, res) => {
+  try {
+    res.json(await generatePage(req.body));
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message || "生成失败，请检查 API Key、余额、网络，或者模型名。" });
+  }
 });
+
+app.post("/generate-job", (req, res) => {
+  try {
+    validateGenerateInput(req.body);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+
+  const jobId = crypto.randomUUID();
+  const job = {
+    id: jobId,
+    status: "running",
+    stage: "queued",
+    stageLabel: STAGE_LABELS.queued,
+    result: null,
+    error: "",
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  generateJobs.set(jobId, job);
+
+  generatePage(req.body, job)
+    .then((result) => {
+      job.status = "completed";
+      job.result = result;
+      setStage(job, "completed");
+    })
+    .catch((error) => {
+      console.error(error);
+      job.status = "failed";
+      job.error = error.message || "生成失败，请检查 API Key、余额、网络，或者模型名。";
+      setStage(job, "failed");
+    });
+
+  res.json({ jobId, stage: job.stage, stageLabel: job.stageLabel });
+});
+
+app.post("/refine-job", (req, res) => {
+  try {
+    validateRefineInput(req.body);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+
+  const jobId = crypto.randomUUID();
+  const job = {
+    id: jobId,
+    status: "running",
+    stage: "queued",
+    stageLabel: STAGE_LABELS.queued,
+    result: null,
+    error: "",
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+  generateJobs.set(jobId, job);
+
+  refinePage(req.body, job)
+    .then((result) => {
+      job.status = "completed";
+      job.result = result;
+      setStage(job, "completed");
+    })
+    .catch((error) => {
+      console.error(error);
+      job.status = "failed";
+      job.error = error.message || "修改失败，请检查 API Key、余额、网络，或者模型名。";
+      setStage(job, "failed");
+    });
+
+  res.json({ jobId, stage: job.stage, stageLabel: job.stageLabel });
+});
+
+app.get("/generate-status/:jobId", (req, res) => {
+  const job = generateJobs.get(req.params.jobId);
+  if (!job) return res.status(404).json({ error: "找不到生成任务。" });
+
+  res.json({
+    jobId: job.id,
+    status: job.status,
+    stage: job.stage,
+    stageLabel: job.stageLabel,
+    result: job.result,
+    error: job.error
+  });
+});
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [jobId, job] of generateJobs.entries()) {
+    if (now - job.createdAt > JOB_TTL_MS) generateJobs.delete(jobId);
+  }
+}, 10 * 60 * 1000).unref();
 
 app.post("/deploy-netlify", async (req, res) => {
   try {
     const { filename } = req.body;
-
-    if (!filename) {
-      return res.status(400).json({ error: "缺少 filename。" });
-    }
+    if (!filename) return res.status(400).json({ error: "缺少 filename。" });
 
     const safeName = path.basename(filename);
     const htmlPath = path.join(OUTPUT_DIR, safeName);
-
-    if (!fs.existsSync(htmlPath)) {
-      return res.status(404).json({ error: "找不到这个网页文件。" });
-    }
+    if (!fs.existsSync(htmlPath)) return res.status(404).json({ error: "找不到这个网页文件。" });
 
     const token = process.env.NETLIFY_TOKEN;
-
-    if (!token) {
-      return res.status(500).json({ error: "缺少 NETLIFY_TOKEN，请检查 .env。" });
-    }
+    if (!token) return res.status(500).json({ error: "缺少 NETLIFY_TOKEN，请检查 .env。" });
 
     const zip = new AdmZip();
     zip.addLocalFile(htmlPath, "", "index.html");
-    zip.addFile(
-      "_headers",
-      Buffer.from(
-        `/*
-   Content-Type: text/html; charset=utf-8
- `,
-        "utf-8"
-      )
-    );
-
-    const zipBuffer = zip.toBuffer();
+    zip.addFile("_headers", Buffer.from("/*\n   Content-Type: text/html; charset=utf-8\n ", "utf-8"));
 
     const createSiteResponse = await fetch("https://api.netlify.com/api/v1/sites", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        name: `ai-page-${Date.now()}`
-      })
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: `ai-page-${Date.now()}` })
     });
     const siteData = await createSiteResponse.json();
+    if (!createSiteResponse.ok) return res.status(500).json({ error: "创建 Netlify 站点失败。" });
 
-    if (!createSiteResponse.ok) {
-      console.log(siteData);
-      return res.status(500).json({ error: "创建 Netlify 站点失败。" });
-    }
-
-    const deployResponse = await fetch(
-      `https://api.netlify.com/api/v1/sites/${siteData.id}/deploys`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/zip"
-        },
-        body: zipBuffer
-      }
-    );
+    const deployResponse = await fetch(`https://api.netlify.com/api/v1/sites/${siteData.id}/deploys`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/zip" },
+      body: zip.toBuffer()
+    });
     const deployData = await deployResponse.json();
-
-    if (!deployResponse.ok) {
-      console.log(deployData);
-      return res.status(500).json({ error: "部署到 Netlify 失败。" });
-    }
+    if (!deployResponse.ok) return res.status(500).json({ error: "部署到 Netlify 失败。" });
 
     res.json({
       success: true,
@@ -551,9 +785,7 @@ app.post("/deploy-netlify", async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    res.status(500).json({
-      error: error.message || "Netlify 自动部署失败，请检查 Token、网络或 Netlify 账号权限。"
-    });
+    res.status(500).json({ error: error.message || "Netlify 自动部署失败，请检查 Token、网络或 Netlify 账号权限。" });
   }
 });
 
