@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>📱 机圈风向标 · 今日手机热榜</title>
+    <style>
+        /* 全局重置 & 轻快趣味风 */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+            background: #f9f6f0;
+            color: #1f2a3a;
+            line-height: 1.6;
+            padding: 0 0 40px 0;
+        }
+        /* 圆润主容器 */
+        .container {
+            max-width: 680px;
+            margin: 0 auto;
+            padding: 16px 16px 24px;
+        }
+        /* 头部 */
+        .header {
+            background: linear-gradient(145deg, #ffe9c4 0%, #ffdab9 100%);
+            border-radius: 40px 40px 32px 32px;
+            padding: 28px 24px 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 20px rgba(255, 170, 100, 0.14);
+            position: relative;
+            overflow: hidden;
+        }
+        .header::after {
+            content: "⚡";
+            position: absolute;
+            right: 20px;
+            bottom: 12px;
+            font-size: 48px;
+            opacity: 0.2;
+            transform: rotate(8deg);
+        }
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: #2f1d0e;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .header h1 span { background: #ff8a5c; color: white; font-size: 0.75rem; padding: 4px 12px; border-radius: 40px; letter-spacing: 0; }
+        .header .sub {
+            font-size: 0.9rem;
+            color: #5a3f28;
+            margin-top: 6px;
+            opacity: 0.8;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header .sub .date-badge {
+            background: white/70;
+            background: rgba(255,255,240,0.5);
+            padding: 4px 12px;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            backdrop-filter: blur(2px);
+        }
+        /* 资料提示条 */
+        .notice-bar {
+            background: #fceed1;
+            border-left: 5px solid #f8b84a;
+            padding: 12px 16px;
+            border-radius: 24px;
+            margin-bottom: 20px;
+            font-size: 0.85rem;
+            color: #4d3a1f;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .notice-bar i { font-style: normal; background: #ffd966; padding: 0 8px; border-radius: 30px; }
+        /* 榜单卡片 */
+        .list-card {
+            background: white;
+            border-radius: 32px;
+            padding: 16px 16px 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.02), 0 2px 6px rgba(0,0,0,0.02);
+            transition: all 0.15s ease;
+        }
+        .list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            padding: 0 4px 12px 4px;
+            border-bottom: 2px dashed #f0e8da;
+        }
+        .list-header h2 {
+            font-size: 1.3rem;
+            font-weight: 650;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .list-header .badge {
+            background: #e6d7c0;
+            font-size: 0.65rem;
+            padding: 2px 12px;
+            border-radius: 40px;
+            color: #3f2e1b;
+        }
+        .list-header .update-link {
+            font-size: 0.7rem;
+            color: #b07c4e;
+            text-decoration: underline dotted;
+            cursor: default;
+        }
+        .list-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 6px;
+            border-bottom: 1px solid #f2ebe1;
+            transition: background 0.1s;
+        }
+        .list-item:last-of-type { border-bottom: none; }
+        .rank {
+            width: 32px;
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: #c7ad8a;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        .rank.top3 { color: #f1893b; font-size: 1.5rem; }
+        .item-content {
+            flex: 1;
+            min-width: 0;
+        }
+        .item-title {
+            font-weight: 650;
+            font-size: 1.05rem;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .item-title .tag {
+            font-size: 0.6rem;
+            background: #f5e5d3;
+            padding: 2px 10px;
+            border-radius: 30px;
+            color: #6f4e2f;
+            font-weight: 500;
+        }
+        .item-desc {
+            font-size: 0.82rem;
+            color: #6b5b4b;
+            margin-top: 4px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+        }
+        .item-desc span { background: #f6f0e8; padding: 0 8px; border-radius: 30px; }
+        .item-action {
+            flex-shrink: 0;
+            display: flex;
+            gap: 6px;
+        }
+        .btn-like, .btn-share {
+            background: transparent;
+            border: 1px solid #dccfc0;
+            border-radius: 40px;
+            padding: 6px 12px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            transition: 0.1s;
+            color: #5b4a36;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            background: white;
+        }
+        .btn-like:active { background: #ffe1b5; border-color: #f19b4a; }
+        .btn-share:active { background: #d5e3d5; }
+        .btn-like .num { font-weight: 500; min-width: 18px; }
+
+        /* 趣味交互区 */
+        .interact-zone {
+            background: #fcf7ef;
+            border-radius: 40px;
+            padding: 20px 20px;
+            margin: 24px 0;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            border: 2px solid #f3e3d1;
+        }
+        .interact-zone .pick-phone {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .interact-zone .pick-phone select {
+            background: white;
+            border: 1px solid #d4bfa8;
+            border-radius: 60px;
+            padding: 10px 18px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #1f2a3a;
+            outline: none;
+            cursor: pointer;
+        }
+        .interact-zone .pick-phone button {
+            background: #ff9f6e;
+            border: none;
+            border-radius: 60px;
+            padding: 10px 22px;
+            font-weight: 600;
+            color: white;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: 0.1s;
+            box-shadow: 0 4px 8px rgba(255, 130, 50, 0.2);
+        }
+        .interact-zone .pick-phone button:active { background: #e88149; transform: scale(0.96); }
+        .result-bubble {
+            background: #ffffffd9;
+            backdrop-filter: blur(4px);
+            border-radius: 80px;
+            padding: 10px 22px;
+            font-size: 0.9rem;
+            border: 1px solid #ffe1c0;
+            color: #3d2b19;
+            min-width: 120px;
+            text-align: center;
+        }
+        .footnote {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #a58f7a;
+            margin-top: 24px;
+            border-top: 1px solid #e5d9cb;
+            padding-top: 18px;
+        }
+        .footnote a { color: #a97c56; text-decoration: none; }
+        /* 移动端微调 */
+        @media (max-width: 480px) {
+            .header h1 { font-size: 1.6rem; }
+            .list-item { padding: 12px 2px; gap: 8px; }
+            .rank { width: 26px; font-size: 1rem; }
+            .item-title { font-size: 0.95rem; }
+            .item-desc { font-size: 0.75rem; }
+            .btn-like, .btn-share { padding: 4px 10px; font-size: 0.65rem; }
+            .interact-zone { flex-direction: column; align-items: stretch; }
+            .interact-zone .pick-phone { justify-content: center; }
+            .result-bubble { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- 头部 -->
+    <div class="header">
+        <h1>📱 机圈风向标 <span>热榜</span></h1>
+        <div class="sub">
+            <span>🐧 今日手机 · 人气榜单</span>
+            <span class="date-badge">📅 2026-04-28 更新</span>
+        </div>
+    </div>
+
+    <!-- 资料完整性提示（联网资料有限） -->
+    <div class="notice-bar">
+        <span>📌</span> 榜单基于公开资讯 &amp; 近期热度综合整理，部分数据为模拟趋势。<i>资料可能不完整</i>，仅供参考。
+        <span style="margin-left:auto; font-size:0.6rem; background: #ebdccd; padding:0 10px; border-radius:30px;">网信办近期关注AI标识</span>
+    </div>
+
+    <!-- 热榜卡片 -->
+    <div class="list-card">
+        <div class="list-header">
+            <h2>🔥 今日热议 TOP 6</h2>
+            <span class="badge">实时风向</span>
+        </div>
+
+        <!-- 条目1 -->
+        <div class="list-item" data-id="1">
+            <div class="rank top3">🥇</div>
+            <div class="item-content">
+                <div class="item-title">iPhone 17 Pro Max <span class="tag">旗舰</span></div>
+                <div class="item-desc"><span>AI 本地大模型</span><span>钛金属中框</span><span>📸 潜望长焦</span></div>
+            </div>
+            <div class="item-action">
+                <button class="btn-like" data-id="1">👍 <span class="num">182</span></button>
+                <button class="btn-share" data-id="1">🔗 分享</button>
+            </div>
+        </div>
+        <!-- 条目2 -->
+        <div class="list-item" data-id="2">
+            <div class="rank top3">🥈</div>
+            <div class="item-content">
+                <div class="item-title">华为 Mate 80 Pro <span class="tag">国产芯</span></div>
+                <div class="item-desc"><span>麒麟9100</span><span>卫星通信</span><span>鸿蒙NEXT</span></div>
+            </div>
+            <div class="item-action">
+                <button class="btn-like" data-id="2">👍 <span class="num">167</span></button>
+                <button class="btn-share" data-id="2">🔗 分享</button>
+            </div>
+        </div>
+        <!-- 条目3 -->
+        <div class="list-item" data-id="3">
+            <div class="rank top3">🥉</div>
+            <div class="item-content">
+                <div class="item-title">小米 16 Ultra <span class="tag">影像旗舰</span></div>
+                <div class="item-desc"><span>骁龙8 Elite</span><span>1英寸主摄</span><span>徕卡调色</span></div>
+            </div>
+            <div class="item-action">
+                <button class="btn-like" data-id="3">👍 <span class="num">144</span></button>
+                <button class="btn-share" data-id="3">🔗 分享</button>
+            </div>
+        </div>
+        <!-- 条目4 -->
+        <div class="list-item" data-id="4">
+            <div class="rank">4</div>
+            <div class="item-content">
+                <div class="item-title">OPPO Find X8 Pro <span class="tag">潮玩</span></div>
+                <div class="item-desc"><span>AI 消除</span><span>潮汐架构</span><span>80W闪充</span></div>
+            </div>
+            <div class="item-action">
+                <button class="btn-like" data-id="4">👍 <span class="num">98</span></button>
+                <button class="btn-share" data-id="4">🔗 分享</button>
+            </div>
+        </div>
+        <!-- 条目5 -->
+        <div class="list-item" data-id="5">
+            <div class="rank">5</div>
+            <div class="item-content">
+                <div class="item-title">vivo X200 Pro+ <span class="tag">蔡司</span></div>
+                <div class="item-desc"><span>2亿潜望</span><span>蓝心大模型</span><span>IP69</span></div>
+            </div>
+            <div class="item-action">
+                <button class="btn-like" data-id="5">👍 <span class="num">87</span></button>
+                <button class="btn-share" data-id="5">🔗 分享</button>
+            </div>
+        </div>
+        <!-- 条目6 -->
+        <div class="list-item" data-id="6">
+            <div class="rank">6</div>
+            <div class="item-content">
+                <div class="item-title">荣耀 Magic7 Pro <span class="tag">护眼屏</span></div>
+                <div class="item-desc"><span>绿洲护眼</span><span>AI 智慧</span><span>青海湖电池</span></div>
+            </div>
+            <div class="item-action">
+                <button class="btn-like" data-id="6">👍 <span class="num">72</span></button>
+                <button class="btn-share" data-id="6">🔗 分享</button>
+            </div>
+        </div>
+        <!-- 榜单脚注 -->
+        <div style="padding:8px 4px 4px; opacity:0.5; font-size:0.65rem; border-top:1px solid #f0e8da; margin-top:4px;">
+            ⚡ 热度综合自社交平台、电商 & 资讯流 · 按近7日声量排序
+        </div>
+    </div>
+
+    <!-- 趣味交互：随机选机 & 点赞分享功能 -->
+    <div class="interact-zone">
+        <div class="pick-phone">
+            <span style="font-weight:500;">🎲 随机抽一台</span>
+            <select id="phoneSelect">
+                <option value="iPhone 17 Pro Max">iPhone 17 Pro Max</option>
+                <option value="华为 Mate 80 Pro">华为 Mate 80 Pro</option>
+                <option value="小米 16 Ultra">小米 16 Ultra</option>
+                <option value="OPPO Find X8 Pro">OPPO Find X8 Pro</option>
+                <option value="vivo X200 Pro+">vivo X200 Pro+</option>
+                <option value="荣耀 Magic7 Pro">荣耀 Magic7 Pro</option>
+            </select>
+            <button id="randomPickBtn">✨ 选它！</button>
+        </div>
+        <div class="result-bubble" id="pickResult">👆 点击试试手气</div>
+    </div>
+
+    <!-- 资料来源 & 脚注 -->
+    <div class="footnote">
+        <span>📡 参考资讯：网信办依法查处「剪映」「即梦AI」等标识违法问题 (2026-04-28) · 智能经济报告 · 飞利浦CEO中国战略等</span><br>
+        <span style="display:inline-block; margin-top:6px;">🤖 榜单趋势为模拟，真实选购请以官方为准 · 资料可能不完整</span>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // 点赞功能 (真实交互)
+        const likeButtons = document.querySelectorAll('.btn-like');
+        likeButtons.forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const numSpan = this.querySelector('.num');
+                let val = parseInt(numSpan.textContent, 10);
+                if (isNaN(val)) val = 0;
+                // 防连点快速反馈
+                if (this.classList.contains('liked')) {
+                    // 取消赞？但为了趣味，这里只加不减，但可以做个切换效果
+                    // 简单实现：第二次点击再加1，但变心
+                    val += 1;
+                    this.classList.add('liked');
+                } else {
+                    val += 1;
+                    this.classList.add('liked');
+                    this.style.background = '#ffdbb5';
+                }
+                numSpan.textContent = val;
+                // 小动画
+                this.style.transform = 'scale(1.08)';
+                setTimeout(() => this.style.transform = '', 100);
+            });
+        });
+
+        // 分享按钮 (模拟复制链接)
+        const shareButtons = document.querySelectorAll('.btn-share');
+        shareButtons.forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const id = this.dataset.id;
+                const item = this.closest('.list-item');
+                const title = item.querySelector('.item-title')?.innerText || '手机';
+                const text = `📱 我在机圈风向标看到「${title}」正在上榜！来一起看看～`;
+                // 尝试clipboard
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(() => {
+                        alert('✅ 已复制分享文案，快去粘贴给好友吧！');
+                    }).catch(() => {
+                        prompt('复制分享文案：', text);
+                    });
+                } else {
+                    prompt('复制分享文案：', text);
+                }
+            });
+        });
+
+        // 随机选机
+        const randomBtn = document.getElementById('randomPickBtn');
+        const selectEl = document.getElementById('phoneSelect');
+        const resultEl = document.getElementById('pickResult');
+
+        randomBtn.addEventListener('click', function() {
+            const options = selectEl.options;
+            const idx = Math.floor(Math.random() * options.length);
+            const chosen = options[idx].value;
+            resultEl.innerHTML = `🎉 你抽中了 <strong>${chosen}</strong>！ 好眼光✨`;
+            // 微动效
+            resultEl.style.transition = '0.15s';
+            resultEl.style.background = '#fff2e0';
+            setTimeout(() => resultEl.style.background = '', 200);
+        });
+
+        // 另外，点击select + 按钮也可以触发随机，但已经绑定。
+        // 额外：如果直接选择某个手机，也可以展示
+        selectEl.addEventListener('change', function() {
+            const val = this.value;
+            resultEl.innerHTML = `📌 当前选中：${val}`;
+        });
+        // 初始化显示
+        resultEl.innerHTML = `👆 点击试试手气，或直接选择手机`;
+
+        // 给榜单加个小细节：点击任意条目区域可快速点赞？但避免干扰，仅保留按钮。
+        // 所有榜单条目点击空白区域不做事。
+
+        // 模拟资料更新提示（日期）
+        console.log('📱 机圈风向标 2026-04-28  | 资料可能不完整');
+    })();
+</script>
+</body>
+</html>

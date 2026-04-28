@@ -57,6 +57,33 @@ const FRESHNESS_OPTIONS = {
   }
 };
 
+const STYLE_OPTIONS = {
+  auto: {
+    label: "自动风格",
+    prompt: "根据用户主题自动选择最合适的视觉风格。必须先判断页面类型，再选择差异化版式：产品/品牌页用强首屏和功能分区，榜单/资讯页用编辑台式布局，工具页用操作区+结果区，报告页用摘要+图表+洞察结构。"
+  },
+  minimal: {
+    label: "极简高级",
+    prompt: "采用极简高级风格：使用大留白、非对称首屏、少量精致分割线、大字号标题和克制色彩。避免密集卡片；优先使用宽幅信息区、横向对比区、精选重点区和简洁时间线。"
+  },
+  tech: {
+    label: "科技未来",
+    prompt: "采用科技未来风格：使用数据面板、指标条、分层网格、发光边线、终端/控制台感模块和动态状态指示。不要只做普通卡片；至少包含一个可视化区域，如指标矩阵、流程图、雷达式亮点或交互筛选面板。"
+  },
+  business: {
+    label: "商务专业",
+    prompt: "采用商务专业风格：使用清晰导航、关键指标摘要、表格/对比矩阵、流程步骤、风险提示或行动区。版式要像成熟 SaaS/咨询报告，信息密度适中，避免营销海报式空泛大卡片。"
+  },
+  magazine: {
+    label: "杂志叙事",
+    prompt: "采用杂志叙事风格：使用强标题、导语、分栏、侧边摘要、章节编号、引用块、编辑精选和节奏化长短内容。不要使用等宽卡片墙；要像专题杂志页面，有故事线和阅读节奏。"
+  },
+  playful: {
+    label: "活泼趣味",
+    prompt: "采用活泼趣味风格：使用轻快配色、贴纸感标签、弧形/波浪分区、互动按钮、随机/抽取/切换等轻交互。避免单调方框堆叠；可以使用非规则布局、气泡信息、任务清单或游戏化进度。"
+  }
+};
+
 const client = new OpenAI({
   apiKey: process.env.DEEPSEEK_API_KEY,
   baseURL: "https://api.deepseek.com"
@@ -328,12 +355,17 @@ app.post("/generate", async (req, res) => {
   try {
     const userPrompt = req.body.prompt;
     const selectedModel = req.body.model || "deepseek-chat";
+    const selectedStyle = req.body.style || "auto";
     const useWebSearch = req.body.webSearch === true;
     const today = new Date().toISOString().slice(0, 10);
     const allowedModels = Object.keys(MODEL_OPTIONS);
 
     if (!allowedModels.includes(selectedModel)) {
       return res.status(400).json({ error: "不支持这个模型。" });
+    }
+
+    if (!STYLE_OPTIONS[selectedStyle]) {
+      return res.status(400).json({ error: "不支持这个页面风格。" });
     }
 
     if (!userPrompt || !userPrompt.trim()) {
@@ -358,18 +390,37 @@ app.post("/generate", async (req, res) => {
 
     const systemPrompt = `
 你是一个高级前端网页生成器。用户会描述想要的网站，你只输出完整 HTML 文件代码。
+
 硬性要求：
 1. 只输出 HTML 代码，不要解释。
 2. 不要 Markdown，不要代码块符号。
-3. 必须是单文件 HTML。
-4. CSS 和 JS 都写在 HTML 里。
-5. 页面要美观，有现代感。
-6. 尽量包含动画、按钮、卡片、交互效果。
-7. 不要使用外部图片链接。
-8. 不要生成危险代码。
+3. 必须是单文件 HTML，CSS 和 JS 都写在 HTML 里。
+4. 不要使用外部图片链接，不要生成危险代码。
+5. 当前日期是 ${today}。任何“最新、今天、最近、当前”等表述都必须以这个日期和联网资料为准。
+
+高级质量规则：
+1. 页面必须有清晰的信息层级，不要只堆卡片；首屏、主体内容、辅助信息要有明确结构。
+2. 必须做移动端适配，避免文字、按钮、卡片、导航、图表在小屏幕溢出或重叠。
+3. 配色要根据用户主题选择，避免所有页面都使用同一种紫蓝渐变。
+4. 字体层级、间距、对比度要专业，正文必须易读，按钮文案必须清楚。
+5. 如果生成仪表盘、榜单、报告、产品页、活动页或工具页，要补齐用户自然期待的控件、状态和交互。
+6. 交互必须真实可用，按钮、筛选、切换、随机、复制、计算等功能如果出现在页面中，就要能运行。
+7. 动画要克制、顺滑，不要影响阅读和操作。
+8. 不要编造具体事实。资料不足时，在页面中明确提示“资料可能不完整”。
 9. 如果提供了联网资料，必须优先使用联网资料，不要用过时记忆替代。
 10. 对新闻、榜单、价格、政策、人物、产品、赛事等时效性内容，在页面文案中体现资料来源或更新时间。
-11. 当前日期是 ${today}。任何“最新、今天、最近、当前”等表述都必须以这个日期和联网资料为准。
+11. 最终 HTML 必须能直接打开使用，不能缺少闭合标签，不能包含代码块标记。
+
+版式强制要求：
+1. 禁止把主体内容做成连续的一排排相同方框。最多只能有一个重复卡片区域，其余区域必须使用不同版式。
+2. 至少使用 4 种不同内容结构，例如：强首屏、指标摘要、左右分栏、时间线、对比表、流程步骤、侧边栏、图表区、交互工具区、引用/洞察区。
+3. 首屏必须是定制化构图，不能只是居中标题加按钮；要根据主题包含背景层次、关键卖点、状态/数据/导航或行动入口。
+4. 如果内容适合数据表达，必须使用 CSS/HTML 做轻量可视化，例如条形图、进度环、排名条、指标矩阵或趋势卡，不要只写文字。
+5. 每个板块要有明确用途和不同视觉节奏，避免所有 section 都是同样的圆角矩形。
+6. 页面必须有完成度：包括头部/首屏、核心内容、辅助信息、结尾行动区或总结区。
+
+页面风格要求：
+${STYLE_OPTIONS[selectedStyle].prompt}
 `;
 
     const messages = [{ role: "system", content: systemPrompt }];
@@ -410,6 +461,8 @@ app.post("/generate", async (req, res) => {
       html,
       modelUsed: selectedModel,
       modelLabel: MODEL_OPTIONS[selectedModel].label,
+      styleUsed: selectedStyle,
+      styleLabel: STYLE_OPTIONS[selectedStyle].label,
       searchResults,
       searchError
     });

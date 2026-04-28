@@ -11,13 +11,12 @@
 
     body {
       margin: 0;
-      font-family: Arial, "Microsoft YaHei", sans-serif;
-      position: relative;
+      min-height: 100vh;
+      padding: 36px;
       overflow-x: hidden;
       background: #ffffff;
       color: #111827;
-      min-height: 100vh;
-      padding: 36px;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
     }
 
     .container {
@@ -31,8 +30,8 @@
     }
 
     h1 {
-      font-size: 42px;
       margin: 0 0 10px;
+      font-size: 42px;
     }
 
     .subtitle {
@@ -47,51 +46,45 @@
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
     }
 
-    textarea {
+    textarea,
+    select,
+    .select-trigger {
       width: 100%;
-      height: 150px;
-      border: none;
+      border: 1px solid #d5dde8;
       outline: none;
-      resize: vertical;
       border-radius: 14px;
+      background: rgba(255, 255, 255, 0.95);
+      color: #111;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+    }
+
+    textarea {
+      height: 150px;
+      resize: vertical;
       padding: 18px;
       font-size: 16px;
       line-height: 1.6;
-      background: rgba(255, 255, 255, 0.95);
-      color: #111;
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.1);
     }
 
-    select {
-      width: 100%;
+    .select-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
       margin-top: 14px;
-      border: none;
-      outline: none;
-      border-radius: 14px;
-      padding: 16px;
-      font-size: 16px;
-      background: rgba(255, 255, 255, 0.95);
-      color: #111;
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.1);
     }
 
-    .model-wrap {
+    .custom-select {
       position: relative;
-      margin-top: 14px;
     }
 
     .model-native {
       display: none;
     }
 
-    .model-trigger {
-      width: 100%;
+    .select-trigger {
       margin-top: 0;
       border: 1px solid rgba(246, 199, 99, 0.78);
-      border-radius: 14px;
       padding: 16px;
-      background: rgba(255, 255, 255, 0.95);
-      color: #111;
       font-size: 16px;
       font-weight: 500;
       text-align: left;
@@ -99,11 +92,10 @@
       align-items: center;
       justify-content: space-between;
       cursor: pointer;
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.1);
     }
 
-    .model-trigger::after {
-      content: "▾";
+    .select-trigger::after {
+      content: "v";
       color: #333;
       font-size: 14px;
     }
@@ -114,16 +106,26 @@
       top: calc(100% + 8px);
       left: 0;
       right: 0;
-      display: none;
       overflow: hidden;
       border: 1px solid rgba(246, 199, 99, 0.45);
       border-radius: 14px;
       background: #fff;
       box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+      transform-origin: top;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .style-wrap .select-trigger {
+      border-color: #dbeafe;
     }
 
     .model-menu.is-open {
-      display: block;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
     }
 
     .model-option {
@@ -166,13 +168,8 @@
     }
 
     button {
-      width: 100%;
-      margin-top: 18px;
       border: none;
       border-radius: 14px;
-      padding: 16px;
-      font-size: 18px;
-      font-weight: bold;
       color: white;
       cursor: pointer;
       background: linear-gradient(135deg, #7c3aed, #06b6d4);
@@ -182,6 +179,46 @@
     button:disabled {
       opacity: 0.55;
       cursor: not-allowed;
+    }
+
+    .primary-btn {
+      width: 100%;
+      margin-top: 18px;
+      padding: 16px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .small-btn {
+      width: auto;
+      margin: 0 0 0 12px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .ghost-btn {
+      background: #ffffff;
+      color: #0f75bc;
+      border: 1px solid #cfe5f7;
+      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
+    }
+
+    .link-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
+      width: auto;
+      margin: 0;
+      padding: 10px 16px;
+      border-radius: 14px;
+      background: #ffffff;
+      color: #0f75bc;
+      border: 1px solid #cfe5f7;
+      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
+      font-size: 14px;
+      font-weight: 700;
     }
 
     .search-row {
@@ -201,22 +238,129 @@
 
     .examples {
       margin-top: 16px;
-      font-size: 14px;
       color: #6b7280;
+      font-size: 14px;
       line-height: 1.8;
     }
 
-    .result {
-      margin-top: 26px;
+    .loading {
       display: none;
+      margin-top: 14px;
+      color: #4b5563;
+    }
+
+    .progress-panel {
+      display: none;
+      margin-top: 14px;
+      padding: 14px;
+      border: 1px solid #e6eaf0;
+      border-radius: 14px;
+      background: #ffffff;
+      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .progress-panel.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .progress-text {
+      margin-bottom: 10px;
+      color: #374151;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .progress-track {
+      overflow: hidden;
+      height: 8px;
+      border-radius: 999px;
+      background: #e9eef5;
+    }
+
+    .progress-bar {
+      position: relative;
+      overflow: hidden;
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(135deg, #7c3aed, #06b6d4);
+      transition: width 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .progress-bar::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 46%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.58), transparent);
+      transform: translateX(-120%);
+      animation: progressSheen 1.35s ease-in-out infinite;
+    }
+
+    .progress-bar.is-starting {
+      animation: progressInject 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes progressInject {
+      0% {
+        filter: saturate(0.8);
+        transform: scaleX(0.82);
+      }
+
+      55% {
+        filter: saturate(1.18);
+        transform: scaleX(1.02);
+      }
+
+      100% {
+        filter: saturate(1);
+        transform: scaleX(1);
+      }
+    }
+
+    @keyframes progressSheen {
+      0% {
+        transform: translateX(-120%);
+      }
+
+      100% {
+        transform: translateX(240%);
+      }
+    }
+
+    .error {
+      display: none;
+      margin-top: 16px;
+      color: #b91c1c;
+    }
+
+    .result {
+      display: none;
+      margin-top: 26px;
+    }
+
+    .result.is-visible {
+      animation: panelIn 0.24s ease both;
     }
 
     .result-header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       gap: 16px;
       margin-bottom: 12px;
+    }
+
+    .result-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
     a {
@@ -233,38 +377,151 @@
       box-shadow: 0 7px 20px rgba(15, 23, 42, 0.12);
     }
 
-    .error {
-      margin-top: 16px;
-      color: #fecaca;
-      display: none;
-    }
-
-    .loading {
-      margin-top: 14px;
-      color: #4b5563;
-      display: none;
-    }
-
     .sources {
       display: none;
       margin: 14px 0 0;
       padding: 14px;
+      border: 1px solid #dbeafe;
       border-radius: 14px;
       background: #f8fbff;
-      border: 1px solid #dbeafe;
       font-size: 14px;
       line-height: 1.6;
       box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
     }
 
-    .sources-title {
-      margin-bottom: 8px;
+    .sources-toggle {
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: #111827;
+      box-shadow: none;
+      font: inherit;
       font-weight: bold;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .sources-toggle::after {
+      content: "展开";
+      color: #0f75bc;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .sources.is-open .sources-toggle::after {
+      content: "收起";
+    }
+
+    .sources-body {
+      display: none;
+      margin-top: 8px;
+    }
+
+    .sources.is-open .sources-body {
+      display: block;
     }
 
     .source-item {
       margin-top: 6px;
       color: #4b5563;
+    }
+
+    .history {
+      margin-top: 26px;
+    }
+
+    .history-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .history-empty {
+      color: #6b7280;
+      font-size: 14px;
+    }
+
+    .history-item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 12px;
+      border: 1px solid #e6eaf0;
+      border-radius: 14px;
+      background: #ffffff;
+      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.07);
+      transform-origin: top;
+      animation: historyIn 0.22s ease both;
+      transition: opacity 0.2s ease, transform 0.2s ease, max-height 0.24s ease, padding 0.24s ease, margin 0.24s ease;
+    }
+
+    .history-item.is-removing {
+      max-height: 0;
+      margin: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+      overflow: hidden;
+    }
+
+    .history-title {
+      overflow: hidden;
+      color: #111827;
+      font-size: 14px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-meta {
+      margin-top: 4px;
+      color: #6b7280;
+      font-size: 12px;
+    }
+
+    .history-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    @keyframes historyIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.99);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes panelIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     @media (max-width: 720px) {
@@ -276,9 +533,21 @@
         font-size: 32px;
       }
 
-      .result-header {
+      .result-header,
+      .history-head,
+      .history-item {
         align-items: flex-start;
+        grid-template-columns: 1fr;
         flex-direction: column;
+      }
+
+      .result-actions,
+      .history-actions {
+        justify-content: flex-start;
+      }
+
+      .select-row {
+        grid-template-columns: 1fr;
       }
 
       iframe {
@@ -297,22 +566,46 @@
     <div class="panel">
       <textarea id="prompt" placeholder="例如：做一个 2026 年最新手机销量榜网页，包含榜单卡片、数据来源、交互筛选和现代科技风视觉"></textarea>
 
-      <div class="model-wrap" id="modelWrap">
-        <select id="modelSelect" class="model-native">
-          <option value="deepseek-chat">快速模式</option>
-          <option value="deepseek-reasoner">思考模式</option>
-          <option value="deepseek-v4-pro">研究模式</option>
-        </select>
-        <button id="modelTrigger" class="model-trigger" type="button">
-          <span id="modelLabel">快速模式</span>
-        </button>
-        <div id="modelMenu" class="model-menu">
-          <button class="model-option is-active" type="button" data-value="deepseek-chat">快速模式</button>
-          <button class="model-option" type="button" data-value="deepseek-reasoner">思考模式</button>
-          <button class="model-option" type="button" data-value="deepseek-v4-pro">
-            <span>研究模式</span>
-            <span class="vip-square">VIP</span>
+      <div class="select-row">
+        <div class="custom-select model-wrap" id="modelWrap">
+          <select id="modelSelect" class="model-native">
+            <option value="deepseek-chat">快速模式</option>
+            <option value="deepseek-reasoner">思考模式</option>
+            <option value="deepseek-v4-pro">研究模式</option>
+          </select>
+          <button id="modelTrigger" class="select-trigger" type="button">
+            <span id="modelLabel">快速模式</span>
           </button>
+          <div id="modelMenu" class="model-menu">
+            <button class="model-option is-active" type="button" data-value="deepseek-chat">快速模式</button>
+            <button class="model-option" type="button" data-value="deepseek-reasoner">思考模式</button>
+            <button class="model-option" type="button" data-value="deepseek-v4-pro">
+              <span>研究模式</span>
+              <span class="vip-square">VIP</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="custom-select style-wrap" id="styleWrap">
+          <select id="styleSelect" class="model-native">
+            <option value="auto">自动风格</option>
+            <option value="minimal">极简高级</option>
+            <option value="tech">科技未来</option>
+            <option value="business">商务专业</option>
+            <option value="magazine">杂志叙事</option>
+            <option value="playful">活泼趣味</option>
+          </select>
+          <button id="styleTrigger" class="select-trigger" type="button">
+            <span id="styleLabel">自动风格</span>
+          </button>
+          <div id="styleMenu" class="model-menu">
+            <button class="model-option is-active" type="button" data-value="auto">自动风格</button>
+            <button class="model-option" type="button" data-value="minimal">极简高级</button>
+            <button class="model-option" type="button" data-value="tech">科技未来</button>
+            <button class="model-option" type="button" data-value="business">商务专业</button>
+            <button class="model-option" type="button" data-value="magazine">杂志叙事</button>
+            <button class="model-option" type="button" data-value="playful">活泼趣味</button>
+          </div>
         </div>
       </div>
 
@@ -321,9 +614,15 @@
         <span>生成前联网搜索最新资料，并注入给 AI</span>
       </label>
 
-      <button id="generateBtn">生成网页</button>
+      <button id="generateBtn" class="primary-btn">生成网页</button>
 
-      <div class="loading" id="loading">正在生成，重复需求会复用最近 10 分钟的搜索结果...</div>
+      <div class="loading" id="loading">正在准备生成...</div>
+      <div class="progress-panel" id="progressPanel">
+        <div class="progress-text" id="progressText">正在整理需求...</div>
+        <div class="progress-track">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+      </div>
       <div class="error" id="error"></div>
 
       <div class="examples">
@@ -335,46 +634,76 @@
       <div class="result-header">
         <div>
           <strong>生成结果</strong>
-          <div id="modelUsed" style="margin-top:4px;font-size:13px;color:rgba(255,255,255,0.68);"></div>
+          <div id="modelUsed" style="margin-top:4px;font-size:13px;color:#6b7280;"></div>
         </div>
-        <div>
-          <a id="openLink" href="#" target="_blank">新窗口打开</a>
-          <button id="deployBtn" style="display:none;width:auto;margin-left:12px;padding:10px 16px;font-size:14px;">
-            发布网页
-          </button>
+        <div class="result-actions">
+          <a id="openLink" class="link-btn" href="#" target="_blank">新窗口打开</a>
+          <button id="saveBtn" class="small-btn ghost-btn" type="button" style="display:none;">保存 HTML</button>
+          <button id="deployBtn" class="small-btn" type="button" style="display:none;">发布网页</button>
         </div>
       </div>
 
-      <div id="deployResult" style="margin-bottom:12px;color:#67e8f9;"></div>
+      <div id="deployResult" style="margin-bottom:12px;color:#0f75bc;"></div>
       <iframe id="preview"></iframe>
       <div class="sources" id="sources">
-        <div class="sources-title">本次注入的联网资料</div>
-        <div id="sourceList"></div>
+        <button id="sourcesToggle" class="sources-toggle" type="button">本次注入的联网资料</button>
+        <div class="sources-body" id="sourcesBody">
+          <div id="sourceList"></div>
+        </div>
       </div>
+    </div>
+
+    <div class="panel history" id="historyPanel">
+      <div class="history-head">
+        <strong>历史记录</strong>
+        <button id="clearHistoryBtn" class="small-btn ghost-btn" type="button">清空历史</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
     </div>
   </div>
 
   <script>
+    const HISTORY_KEY = "ai-web-maker-history-v1";
+    const HISTORY_LIMIT = 10;
+
     const promptInput = document.getElementById("prompt");
     const modelSelect = document.getElementById("modelSelect");
     const modelWrap = document.getElementById("modelWrap");
     const modelTrigger = document.getElementById("modelTrigger");
     const modelLabel = document.getElementById("modelLabel");
     const modelMenu = document.getElementById("modelMenu");
-    const modelOptions = Array.from(document.querySelectorAll(".model-option"));
+    const modelOptions = Array.from(modelMenu.querySelectorAll(".model-option"));
+    const styleSelect = document.getElementById("styleSelect");
+    const styleWrap = document.getElementById("styleWrap");
+    const styleTrigger = document.getElementById("styleTrigger");
+    const styleLabel = document.getElementById("styleLabel");
+    const styleMenu = document.getElementById("styleMenu");
+    const styleOptions = Array.from(styleMenu.querySelectorAll(".model-option"));
     const webSearch = document.getElementById("webSearch");
     const generateBtn = document.getElementById("generateBtn");
     const loading = document.getElementById("loading");
+    const progressPanel = document.getElementById("progressPanel");
+    const progressText = document.getElementById("progressText");
+    const progressBar = document.getElementById("progressBar");
     const errorBox = document.getElementById("error");
     const result = document.getElementById("result");
     const preview = document.getElementById("preview");
     const openLink = document.getElementById("openLink");
+    const saveBtn = document.getElementById("saveBtn");
     const deployBtn = document.getElementById("deployBtn");
     const deployResult = document.getElementById("deployResult");
     const modelUsed = document.getElementById("modelUsed");
     const sources = document.getElementById("sources");
+    const sourcesToggle = document.getElementById("sourcesToggle");
     const sourceList = document.getElementById("sourceList");
+    const historyList = document.getElementById("historyList");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+
     let currentFilename = null;
+    let currentHtml = "";
+    let currentBlobUrl = "";
+    let activeHistoryId = null;
+    let progressTimer = null;
 
     function updateModel(value) {
       const option = modelOptions.find((item) => item.dataset.value === value) || modelOptions[0];
@@ -386,24 +715,90 @@
       modelMenu.classList.remove("is-open");
     }
 
+    function updateStyle(value) {
+      const option = styleOptions.find((item) => item.dataset.value === value) || styleOptions[0];
+      styleSelect.value = option.dataset.value;
+      styleLabel.innerHTML = option.innerHTML;
+      styleOptions.forEach((item) => {
+        item.classList.toggle("is-active", item === option);
+      });
+      styleMenu.classList.remove("is-open");
+    }
+
     modelTrigger.addEventListener("click", () => {
       modelMenu.classList.toggle("is-open");
+      styleMenu.classList.remove("is-open");
+    });
+
+    styleTrigger.addEventListener("click", () => {
+      styleMenu.classList.toggle("is-open");
+      modelMenu.classList.remove("is-open");
     });
 
     modelOptions.forEach((option) => {
       option.addEventListener("click", () => updateModel(option.dataset.value));
     });
 
+    styleOptions.forEach((option) => {
+      option.addEventListener("click", () => updateStyle(option.dataset.value));
+    });
+
     document.addEventListener("click", (event) => {
       if (!modelWrap.contains(event.target)) {
         modelMenu.classList.remove("is-open");
       }
+      if (!styleWrap.contains(event.target)) {
+        styleMenu.classList.remove("is-open");
+      }
     });
 
     updateModel(modelSelect.value);
+    updateStyle(styleSelect.value);
+
+    function setProgress(text, percent) {
+      progressText.textContent = text;
+      progressBar.style.width = `${percent}%`;
+    }
+
+    function startProgress(useWebSearch) {
+      const steps = useWebSearch
+        ? [
+            ["正在整理需求...", 12],
+            ["正在联网搜索最新资料...", 32],
+            ["正在注入资料并生成网页...", 62],
+            ["正在保存预览结果...", 84]
+          ]
+        : [
+            ["正在整理需求...", 18],
+            ["正在生成网页代码...", 56],
+            ["正在保存预览结果...", 84]
+          ];
+      let index = 0;
+
+      progressPanel.style.display = "block";
+      requestAnimationFrame(() => {
+        progressPanel.classList.add("is-visible");
+      });
+      progressBar.classList.remove("is-starting");
+      void progressBar.offsetWidth;
+      progressBar.classList.add("is-starting");
+      setProgress(steps[0][0], steps[0][1]);
+      clearInterval(progressTimer);
+      progressTimer = setInterval(() => {
+        index = Math.min(index + 1, steps.length - 1);
+        setProgress(steps[index][0], steps[index][1]);
+      }, useWebSearch ? 3800 : 3000);
+    }
+
+    function finishProgress(text, percent) {
+      clearInterval(progressTimer);
+      progressTimer = null;
+      setProgress(text, percent);
+    }
 
     function renderSources(searchResults) {
       sourceList.innerHTML = "";
+      sources.classList.remove("is-open");
 
       if (!searchResults || searchResults.length === 0) {
         sources.style.display = "none";
@@ -413,7 +808,6 @@
       searchResults.forEach((item) => {
         const row = document.createElement("div");
         row.className = "source-item";
-
         const meta = [item.freshnessLabel, item.publishedDate].filter(Boolean).join(" / ");
         const dateText = meta ? ` <span>(${meta})</span>` : "";
         const link = item.url
@@ -427,6 +821,170 @@
       sources.style.display = "block";
     }
 
+    sourcesToggle.addEventListener("click", () => {
+      sources.classList.toggle("is-open");
+    });
+
+    function getHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function setHistory(items) {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, HISTORY_LIMIT)));
+    }
+
+    function saveHistoryItem(item) {
+      const items = getHistory().filter((historyItem) => historyItem.id !== item.id);
+      items.unshift(item);
+      setHistory(items);
+      renderHistory();
+    }
+
+    function deleteHistoryItem(id) {
+      const row = document.querySelector(`[data-history-id="${id}"]`);
+      const removeItem = () => {
+        setHistory(getHistory().filter((item) => item.id !== id));
+
+        if (activeHistoryId === id) {
+          retractHistoryItem();
+          return;
+        }
+
+        renderHistory();
+      };
+
+      if (!row) {
+        removeItem();
+        return;
+      }
+
+      row.style.maxHeight = `${row.offsetHeight}px`;
+      requestAnimationFrame(() => {
+        row.classList.add("is-removing");
+      });
+      setTimeout(removeItem, 240);
+    }
+
+    function createBlobUrl(html) {
+      if (currentBlobUrl) {
+        URL.revokeObjectURL(currentBlobUrl);
+      }
+      currentBlobUrl = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+      return currentBlobUrl;
+    }
+
+    function downloadHtml(html, filename) {
+      if (!html) {
+        return;
+      }
+
+      const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename || "ai-page.html";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function restoreHistoryItem(item) {
+      activeHistoryId = item.id;
+      currentFilename = item.filename;
+      currentHtml = item.html || "";
+      promptInput.value = item.prompt || "";
+      updateModel(item.modelUsed || "deepseek-chat");
+      updateStyle(item.style || "auto");
+      preview.removeAttribute("src");
+      preview.srcdoc = currentHtml;
+      openLink.href = createBlobUrl(currentHtml);
+      saveBtn.style.display = "inline-block";
+      deployBtn.style.display = item.filename ? "inline-block" : "none";
+      modelUsed.textContent = item.modelLabel ? `实际调用：${item.modelLabel} (${item.modelUsed})` : "";
+      deployResult.textContent = "已从历史记录恢复。";
+      renderSources(item.searchResults || []);
+      result.style.display = "block";
+      result.classList.add("is-visible");
+      renderHistory();
+    }
+
+    function retractHistoryItem() {
+      activeHistoryId = null;
+      currentFilename = null;
+      currentHtml = "";
+      preview.removeAttribute("src");
+      preview.removeAttribute("srcdoc");
+      openLink.href = "#";
+      saveBtn.style.display = "none";
+      deployBtn.style.display = "none";
+      modelUsed.textContent = "";
+      deployResult.textContent = "";
+      renderSources([]);
+      result.classList.remove("is-visible");
+      result.style.display = "none";
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const items = getHistory();
+      historyList.innerHTML = "";
+
+      if (!items.length) {
+        historyList.innerHTML = '<div class="history-empty">还没有历史记录。生成网页后会自动保存到这里。</div>';
+        return;
+      }
+
+      items.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "history-item";
+        row.dataset.historyId = item.id;
+
+        const title = document.createElement("div");
+        title.innerHTML = `
+          <div class="history-title">${item.prompt || "未命名网页"}</div>
+          <div class="history-meta">${item.modelLabel || "未知模型"} · ${new Date(item.createdAt).toLocaleString()}</div>
+        `;
+
+        const actions = document.createElement("div");
+        actions.className = "history-actions";
+
+        const openBtn = document.createElement("button");
+        openBtn.className = "small-btn ghost-btn";
+        openBtn.type = "button";
+        openBtn.textContent = activeHistoryId === item.id ? "收回" : "打开";
+        openBtn.addEventListener("click", () => {
+          if (activeHistoryId === item.id) {
+            retractHistoryItem();
+          } else {
+            restoreHistoryItem(item);
+          }
+        });
+
+        const saveHistoryBtn = document.createElement("button");
+        saveHistoryBtn.className = "small-btn";
+        saveHistoryBtn.type = "button";
+        saveHistoryBtn.textContent = "保存";
+        saveHistoryBtn.addEventListener("click", () => downloadHtml(item.html, item.filename || "ai-page.html"));
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.className = "small-btn ghost-btn";
+        deleteBtn.type = "button";
+        deleteBtn.textContent = "删除";
+        deleteBtn.addEventListener("click", () => deleteHistoryItem(item.id));
+
+        actions.appendChild(openBtn);
+        actions.appendChild(saveHistoryBtn);
+        actions.appendChild(deleteBtn);
+        row.appendChild(title);
+        row.appendChild(actions);
+        historyList.appendChild(row);
+      });
+    }
+
     generateBtn.addEventListener("click", async () => {
       const prompt = promptInput.value.trim();
 
@@ -437,9 +995,12 @@
       }
 
       generateBtn.disabled = true;
+      activeHistoryId = null;
       generateBtn.textContent = webSearch.checked ? "搜索并生成中..." : "生成中...";
       loading.style.display = "block";
+      startProgress(webSearch.checked);
       errorBox.style.display = "none";
+      deployResult.textContent = "";
       result.style.display = "none";
 
       try {
@@ -451,6 +1012,7 @@
           body: JSON.stringify({
             prompt,
             model: modelSelect.value,
+            style: styleSelect.value,
             webSearch: webSearch.checked
           })
         });
@@ -458,31 +1020,66 @@
         const contentType = response.headers.get("content-type") || "";
         const data = contentType.includes("application/json")
           ? await response.json()
-          : { error: "服务返回的不是 JSON，可能是临时隧道断开、接口超时或服务未正确启动。" };
+          : { error: "服务返回的不是 JSON，可能是接口超时或服务未正确启动。" };
 
         if (!response.ok) {
           throw new Error(data.error || "生成失败");
         }
 
+        currentFilename = data.filename;
+        currentHtml = data.html || "";
+        preview.removeAttribute("srcdoc");
         preview.src = data.url;
         openLink.href = data.url;
-        currentFilename = data.filename;
-        modelUsed.textContent = data.modelLabel ? `实际调用：${data.modelLabel} (${data.modelUsed})` : "";
+        saveBtn.style.display = "inline-block";
         deployBtn.style.display = "inline-block";
-        deployResult.textContent = "";
+        modelUsed.textContent = data.modelLabel ? `实际调用：${data.modelLabel} (${data.modelUsed})` : "";
         renderSources(data.searchResults);
+
         if (data.searchError) {
           deployResult.textContent = data.searchError;
         }
+
+        saveHistoryItem({
+          id: `${Date.now()}-${data.filename}`,
+          prompt,
+          filename: data.filename,
+          url: data.url,
+          html: currentHtml,
+          modelUsed: data.modelUsed,
+          modelLabel: data.modelLabel,
+          style: styleSelect.value,
+          searchResults: data.searchResults || [],
+          createdAt: Date.now()
+        });
+
+        finishProgress("生成完成，正在展示预览...", 100);
         result.style.display = "block";
       } catch (err) {
+        finishProgress("生成失败，请查看错误信息。", 100);
         errorBox.style.display = "block";
         errorBox.textContent = err.message;
       } finally {
         generateBtn.disabled = false;
         generateBtn.textContent = "生成网页";
         loading.style.display = "none";
+        setTimeout(() => {
+          if (!generateBtn.disabled) {
+            progressPanel.classList.remove("is-visible");
+            progressPanel.style.display = "none";
+            progressBar.classList.remove("is-starting");
+          }
+        }, 900);
       }
+    });
+
+    saveBtn.addEventListener("click", () => {
+      downloadHtml(currentHtml, currentFilename || "ai-page.html");
+    });
+
+    clearHistoryBtn.addEventListener("click", () => {
+      setHistory([]);
+      renderHistory();
     });
 
     deployBtn.addEventListener("click", async () => {
@@ -508,7 +1105,7 @@
         const contentType = response.headers.get("content-type") || "";
         const data = contentType.includes("application/json")
           ? await response.json()
-          : { error: "服务返回的不是 JSON，可能是临时隧道断开、接口超时或服务未正确启动。" };
+          : { error: "服务返回的不是 JSON，可能是接口超时或服务未正确启动。" };
 
         if (!response.ok) {
           throw new Error(data.error || "部署失败");
@@ -527,6 +1124,8 @@
         deployBtn.textContent = "发布网页";
       }
     });
+
+    renderHistory();
   </script>
 </body>
 </html>
