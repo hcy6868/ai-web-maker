@@ -814,6 +814,59 @@ async function autoRepairHtml({ html, instruction, selectedModel, selectedStyle 
   return applyHtmlPatches(html, patches);
 }
 
+function getHtmlOutputTokenBudget(selectedModel) {
+  const modelOption = MODEL_OPTIONS[selectedModel] || {};
+  return modelOption.research || modelOption.planning || modelOption.review ? RESEARCH_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS;
+}
+
+async function repairHtmlForSave({ html, validationError, instruction, selectedModel, selectedStyle }) {
+  const repairInstruction = [
+    "Fix the generated single-file HTML so it passes browser JavaScript syntax validation.",
+    `Validation error: ${validationError.message}`,
+    "The most common cause is unescaped CSS text, rgba(...) values, template strings, or quotes accidentally inserted into JavaScript.",
+    "Preserve the page content, visual design, and interactions. Only change what is needed to make the HTML complete and the scripts valid.",
+    instruction ? `Original user request: ${instruction}` : ""
+  ].filter(Boolean).join("\n");
+
+  try {
+    const patched = cleanHtml(await autoRepairHtml({
+      html,
+      instruction: repairInstruction,
+      selectedModel,
+      selectedStyle
+    }));
+    assertInteractiveHtml(patched);
+    return patched;
+  } catch (patchError) {
+    console.warn(`Patch repair failed, falling back to full HTML repair: ${patchError.message}`);
+  }
+
+  const repaired = cleanHtml(await createRefinedHtmlFallback({
+    instruction: repairInstruction,
+    currentHtml: html,
+    selectedModel,
+    selectedStyle
+  }));
+  assertInteractiveHtml(repaired);
+  return repaired;
+}
+
+async function saveOutputHtmlWithRepair({ html, instruction, selectedModel, selectedStyle }) {
+  try {
+    return await saveOutputHtml(html);
+  } catch (error) {
+    console.warn(`Generated HTML failed validation, trying auto repair: ${error.message}`);
+    const repaired = await repairHtmlForSave({
+      html,
+      validationError: error,
+      instruction,
+      selectedModel,
+      selectedStyle
+    });
+    return saveOutputHtml(repaired);
+  }
+}
+
 async function generatePage(body, job = null) {
   setStage(job, "validating");
   const { userPrompt, selectedModel, selectedStyle, useWebSearch } = validateGenerateInput(body);
@@ -860,7 +913,7 @@ async function generatePage(body, job = null) {
   }
   messages.push({ role: "user", content: userPrompt });
 
-  const completionPayload = buildCompletionPayload(selectedModel, messages, modelOption.research ? RESEARCH_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS);
+  const completionPayload = buildCompletionPayload(selectedModel, messages, getHtmlOutputTokenBudget(selectedModel));
 
   setStage(job, "generating");
   console.log(`Generating page with model=${selectedModel}, style=${selectedStyle}, webSearch=${useWebSearch}, sources=${searchResults.length}`);
@@ -874,7 +927,7 @@ async function generatePage(body, job = null) {
       content: "上一版输出仍然过长。请重做一个更紧凑但质量完整的版本：正好 4 个主要区块，代码更短，必须完整输出到 </html>。"
     });
     completion = await createCompletionWithContinuation(
-      buildCompletionPayload(selectedModel, compactMessages, modelOption.research ? RESEARCH_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS),
+      buildCompletionPayload(selectedModel, compactMessages, getHtmlOutputTokenBudget(selectedModel)),
       { mode: "html" }
     );
   }
@@ -892,7 +945,12 @@ async function generatePage(body, job = null) {
       });
     }
   }
-  const saved = await saveOutputHtml(html);
+  const saved = await saveOutputHtmlWithRepair({
+    html,
+    instruction: userPrompt,
+    selectedModel,
+    selectedStyle
+  });
 
   return {
     success: true,
@@ -1001,7 +1059,7 @@ ${currentHtml}`
     buildCompletionPayload(
       selectedModel,
       messages,
-      MODEL_OPTIONS[selectedModel]?.research ? RESEARCH_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS
+      getHtmlOutputTokenBudget(selectedModel)
     ),
     { mode: "html" }
   );
@@ -1072,7 +1130,14 @@ ${currentHtml}`
     }
   }
   setStage(job, "saving");
-  const saved = await saveOutputHtml(updatedHtml);
+  const saved = selectedBlock
+    ? await saveOutputHtml(updatedHtml)
+    : await saveOutputHtmlWithRepair({
+      html: updatedHtml,
+      instruction,
+      selectedModel,
+      selectedStyle
+    });
 
   return {
     success: true,
