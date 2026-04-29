@@ -929,6 +929,39 @@ ${selectedBlock.html}`
   return composeSelectedBlockPatch(currentHtml, selectedBlock.html, parsePatchResponse(completion.content));
 }
 
+async function createRefinedHtmlFallback({ instruction, currentHtml, selectedModel, selectedStyle }) {
+  const messages = [
+    {
+      role: "system",
+      content: `${buildFastSystemPrompt(new Date().toISOString().slice(0, 10), selectedStyle)}
+
+You are now refining an existing single-file HTML page. Output the complete updated HTML document only.
+Rules:
+- Apply the user's requested global change to the current page.
+- Preserve existing useful content, layout intent, interactions, and working JavaScript unless the user asks to change them.
+- Keep it as one complete HTML file ending with </html>.
+- Do not return JSON, Markdown, explanations, or code fences.`
+    },
+    {
+      role: "user",
+      content: `修改要求：${instruction}
+
+当前完整 HTML：
+${currentHtml}`
+    }
+  ];
+
+  const completion = await createCompletionWithContinuation(
+    buildCompletionPayload(
+      selectedModel,
+      messages,
+      MODEL_OPTIONS[selectedModel]?.research ? RESEARCH_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS
+    ),
+    { mode: "html" }
+  );
+  return cleanHtml(completion.content);
+}
+
 async function refinePage(body, job = null) {
   setStage(job, "validating");
   const { instruction, currentHtml, selectedModel, selectedStyle, selectedBlock } = validateRefineInput(body);
@@ -972,18 +1005,28 @@ ${currentHtml}`
 
   setStage(job, "generating");
   console.log(`Patching page with model=${selectedModel}, style=${selectedStyle}, selectedBlock=${Boolean(selectedBlock)}`);
-  const patches = selectedBlock
-    ? await createPatchForSelectedBlock({
-        instruction,
-        currentHtml,
-        selectedBlock,
-        selectedModel,
-        selectedStyle,
-        maxTokens: MODEL_OPTIONS[selectedModel]?.research ? RESEARCH_PATCH_TOKENS : PATCH_OUTPUT_TOKENS
-      })
-    : parsePatchResponse((await createCompletionWithContinuation(completionPayload)).content);
+  let updatedHtml = currentHtml;
+  if (selectedBlock) {
+    const patches = await createPatchForSelectedBlock({
+      instruction,
+      currentHtml,
+      selectedBlock,
+      selectedModel,
+      selectedStyle,
+      maxTokens: MODEL_OPTIONS[selectedModel]?.research ? RESEARCH_PATCH_TOKENS : PATCH_OUTPUT_TOKENS
+    });
+    updatedHtml = applyHtmlPatches(currentHtml, patches);
+  } else {
+    try {
+      const completion = await createCompletionWithContinuation(completionPayload);
+      updatedHtml = applyHtmlPatches(currentHtml, parsePatchResponse(completion.content));
+    } catch (error) {
+      console.warn(`Patch refine failed, falling back to full HTML refine: ${error.message}`);
+      updatedHtml = await createRefinedHtmlFallback({ instruction, currentHtml, selectedModel, selectedStyle });
+    }
+  }
   setStage(job, "saving");
-  const saved = await saveOutputHtml(applyHtmlPatches(currentHtml, patches));
+  const saved = await saveOutputHtml(updatedHtml);
 
   return {
     success: true,

@@ -1675,6 +1675,12 @@
         deployResult.textContent = "还没有可部署的网页。";
         return;
       }
+      const deployKey = window.prompt("请输入发布密钥");
+      if (deployKey === null) return;
+      if (deployKey.trim() !== "061118") {
+        deployResult.textContent = "发布密钥错误，无法发布网页。";
+        return;
+      }
       deployBtn.disabled = true;
       deployBtn.textContent = "正在发布...";
       try {
