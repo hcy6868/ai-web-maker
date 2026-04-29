@@ -5,8 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI 网页生成器</title>
   <style>
+    :root {
+      --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-ios-soft: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-ios-control: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --duration-fast: 0.24s;
+      --duration-base: 0.36s;
+      --duration-slow: 0.48s;
+    }
     * { box-sizing: border-box; }
-    html { scrollbar-gutter: stable; }
+    html { scrollbar-gutter: stable; scroll-behavior: smooth; }
     body {
       margin: 0;
       min-height: 100vh;
@@ -24,6 +32,7 @@
     h1 { margin: 0 0 10px; font-size: 42px; }
     .subtitle, .examples, .history-empty, .history-meta { color: #6b7280; }
     .panel {
+      position: relative;
       background: rgba(255, 255, 255, 0.88);
       border: 1px solid #e6eaf0;
       border-radius: 20px;
@@ -31,6 +40,8 @@
       backdrop-filter: blur(10px);
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
     }
+    .generator-panel { z-index: 5; }
+    .result, .history { z-index: 1; }
     textarea, .select-trigger {
       width: 100%;
       border: 1px solid #d5dde8;
@@ -46,7 +57,11 @@
       padding: 18px;
       font-size: 16px;
       line-height: 1.6;
-      transition: border-color 0.45s ease, box-shadow 0.55s ease, background-color 0.45s ease;
+      transition:
+        border-color var(--duration-base) var(--ease-ios),
+        box-shadow var(--duration-slow) var(--ease-ios),
+        background-color var(--duration-base) var(--ease-ios),
+        transform var(--duration-base) var(--ease-ios);
     }
     textarea:focus {
       border-color: #38bdf8;
@@ -54,9 +69,11 @@
       box-shadow:
         0 0 0 1px rgba(56, 189, 248, 0.6),
         0 6px 18px rgba(15, 23, 42, 0.14);
+      transform: translateY(-1px);
     }
     .select-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
-    .custom-select { position: relative; }
+    .custom-select { position: relative; z-index: 1; }
+    .custom-select.is-open { z-index: 60; }
     .native-select { display: none; }
     .select-trigger {
       margin: 0;
@@ -73,7 +90,7 @@
     .select-trigger::after { content: "v"; color: #333; font-size: 14px; }
     .select-menu {
       position: absolute;
-      z-index: 20;
+      z-index: 70;
       top: calc(100% + 8px);
       left: 0;
       right: 0;
@@ -83,10 +100,13 @@
       background: #fff;
       box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
       opacity: 0;
-      transform: translateY(-6px) scale(0.98);
+      transform: translateY(-10px) scale(0.985);
       transform-origin: top;
       pointer-events: none;
-      transition: opacity 0.18s ease, transform 0.18s ease;
+      transition:
+        opacity var(--duration-fast) var(--ease-ios),
+        transform var(--duration-base) var(--ease-ios-soft);
+      will-change: opacity, transform;
     }
     .select-menu.is-open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
     .select-option {
@@ -127,9 +147,16 @@
       border-radius: 14px;
       cursor: pointer;
       text-decoration: none;
-      transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+      transition:
+        transform var(--duration-fast) var(--ease-ios-control),
+        box-shadow var(--duration-base) var(--ease-ios),
+        opacity var(--duration-fast) var(--ease-ios),
+        background-color var(--duration-base) var(--ease-ios),
+        border-color var(--duration-base) var(--ease-ios),
+        color var(--duration-base) var(--ease-ios);
     }
-    button:hover, .link-btn:hover { transform: translateY(-1px); }
+    button:hover, .link-btn:hover { transform: translateY(-2px) scale(1.01); }
+    button:active, .link-btn:active { transform: translateY(0) scale(0.985); transition-duration: 0.12s; }
     button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
     .primary-btn {
       width: 100%;
@@ -169,8 +196,11 @@
       background: #fff;
       box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
       opacity: 0;
-      transform: translateY(-4px);
-      transition: opacity 0.22s ease, transform 0.22s ease;
+      transform: translateY(-8px) scale(0.99);
+      transition:
+        opacity var(--duration-base) var(--ease-ios),
+        transform var(--duration-base) var(--ease-ios-soft);
+      will-change: opacity, transform;
     }
     .progress-panel.is-visible { opacity: 1; transform: translateY(0); }
     .progress-text { margin-bottom: 10px; color: #374151; font-size: 14px; font-weight: 600; }
@@ -182,12 +212,12 @@
       border-radius: inherit;
       transform: scaleX(var(--progress-scale, 0));
       transform-origin: left center;
-      transition: transform 1.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+      transition: transform 1.2s var(--ease-ios-soft), filter var(--duration-base) var(--ease-ios);
       will-change: transform;
       background: linear-gradient(135deg, #7c3aed, #06b6d4);
       box-shadow: 0 0 10px rgba(6, 182, 212, 0.24);
     }
-    .progress-bar.is-starting { animation: progressInject 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+    .progress-bar.is-starting { animation: progressInject 0.9s var(--ease-ios-soft); }
     .progress-bar::after {
       content: "";
       position: absolute;
@@ -201,7 +231,7 @@
     }
     .error { display: none; margin-top: 16px; color: #b91c1c; }
     .result { display: none; margin-top: 26px; }
-    .result.is-visible { animation: panelIn 0.24s ease both; }
+    .result.is-visible { animation: panelIn var(--duration-slow) var(--ease-ios-soft) both; }
     .result-header, .history-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
     .result-actions, .history-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
     .preview-canvas {
@@ -313,6 +343,54 @@
       line-height: 1.55;
       box-shadow: 0 4px 13px rgba(15, 23, 42, 0.1);
     }
+    .refine-mode-status {
+      display: inline-flex;
+      align-items: center;
+      margin-top: 10px;
+      padding: 5px 10px;
+      border: 1px solid #dbeafe;
+      border-radius: 999px;
+      background: #f8fbff;
+      color: #0f75bc;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      will-change: transform, opacity;
+      transition:
+        background-color var(--duration-base) var(--ease-ios),
+        border-color var(--duration-base) var(--ease-ios),
+        color var(--duration-base) var(--ease-ios),
+        box-shadow var(--duration-base) var(--ease-ios),
+        opacity var(--duration-fast) var(--ease-ios),
+        transform var(--duration-base) var(--ease-ios-soft);
+    }
+    .refine-mode-status.is-block {
+      border-color: rgba(124, 58, 237, 0.28);
+      background: rgba(124, 58, 237, 0.08);
+      color: #6d28d9;
+      box-shadow: 0 8px 20px rgba(124, 58, 237, 0.12);
+      transform: translateY(-1px) scale(1.015);
+    }
+    .refine-mode-status.is-switching {
+      opacity: 0.78;
+      transform: translateY(1px) scale(0.975);
+      transition-duration: 0.14s;
+    }
+    #refineBtn,
+    #refineSelectedBtn {
+      overflow: hidden;
+      white-space: nowrap;
+      will-change: opacity, transform;
+    }
+    .is-layout-animating {
+      pointer-events: none;
+    }
+    button.is-layout-animating:hover,
+    .link-btn.is-layout-animating:hover,
+    button.is-layout-animating:active,
+    .link-btn.is-layout-animating:active {
+      transform: none;
+    }
     .refine-actions {
       display: flex;
       align-items: center;
@@ -349,8 +427,18 @@
     }
     .sources-toggle::after { content: "展开"; color: #0f75bc; font-size: 13px; }
     .sources.is-open .sources-toggle::after { content: "收起"; }
-    .sources-body { display: none; margin-top: 8px; }
-    .sources.is-open .sources-body { display: block; }
+    .sources-body {
+      display: grid;
+      grid-template-rows: 0fr;
+      margin-top: 0;
+      opacity: 0;
+      transition:
+        grid-template-rows var(--duration-base) var(--ease-ios-soft),
+        opacity var(--duration-base) var(--ease-ios),
+        margin-top var(--duration-base) var(--ease-ios-soft);
+    }
+    .sources-body > div { overflow: hidden; }
+    .sources.is-open .sources-body { grid-template-rows: 1fr; margin-top: 8px; opacity: 1; }
     .source-item { margin-top: 6px; color: #4b5563; }
     .history { margin-top: 18px; padding: 14px 16px; }
     .history-head { margin-bottom: 0; }
@@ -370,7 +458,11 @@
       display: grid;
       grid-template-rows: 0fr;
       opacity: 0;
-      transition: grid-template-rows 0.22s ease, opacity 0.18s ease, margin-top 0.22s ease;
+      transition:
+        grid-template-rows var(--duration-base) var(--ease-ios-soft),
+        opacity var(--duration-base) var(--ease-ios),
+        margin-top var(--duration-base) var(--ease-ios-soft);
+      will-change: grid-template-rows, opacity;
     }
     .history.is-open .history-body {
       grid-template-rows: 1fr;
@@ -390,16 +482,33 @@
       background: #fff;
       box-shadow: 0 4px 13px rgba(15, 23, 42, 0.07);
       transform-origin: top;
-      animation: historyIn 0.22s ease both;
-      transition: opacity 0.2s ease, transform 0.2s ease, max-height 0.24s ease, padding 0.24s ease, margin 0.24s ease;
+      animation: historyIn var(--duration-slow) var(--ease-ios-soft) both;
+      transition:
+        opacity var(--duration-base) var(--ease-ios),
+        transform var(--duration-base) var(--ease-ios-soft),
+        max-height var(--duration-base) var(--ease-ios-soft),
+        padding var(--duration-base) var(--ease-ios-soft),
+        margin var(--duration-base) var(--ease-ios-soft),
+        box-shadow var(--duration-base) var(--ease-ios);
+      will-change: transform, opacity;
     }
-    .history-item.is-removing { max-height: 0; margin: 0; padding-top: 0; padding-bottom: 0; opacity: 0; transform: translateY(-6px) scale(0.98); overflow: hidden; }
+    .history-item:hover { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(15, 23, 42, 0.1); }
+    .history-item.is-removing { max-height: 0; margin: 0; padding-top: 0; padding-bottom: 0; opacity: 0; transform: translateY(-10px) scale(0.985); overflow: hidden; }
     .history-title { overflow: hidden; color: #111827; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
     .history-meta { margin-top: 4px; font-size: 12px; }
     @keyframes progressInject { 0% { filter: saturate(0.8); } 55% { filter: saturate(1.18); } 100% { filter: saturate(1); } }
     @keyframes progressSheen { from { transform: translate3d(-120%, 0, 0); } to { transform: translate3d(260%, 0, 0); } }
-    @keyframes historyIn { from { opacity: 0; transform: translateY(6px) scale(0.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
-    @keyframes panelIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes historyIn { from { opacity: 0; transform: translateY(12px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes panelIn { from { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(4px); } to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
     @media (max-width: 720px) {
       body { padding: 18px; }
       h1 { font-size: 32px; }
@@ -418,7 +527,7 @@
       <div class="subtitle">输入一句需求，直接生成一个能打开、能预览、能发布的网页。</div>
     </div>
 
-    <div class="panel">
+    <div class="panel generator-panel">
       <textarea id="prompt" placeholder="例如：做一个 2026 年最新手机销量榜网页，包含榜单卡片、数据来源、交互筛选和现代科技风视觉"></textarea>
 
       <div class="select-row">
@@ -512,6 +621,7 @@
       </div>
       <div class="refine-panel">
         <textarea id="refineInput" placeholder="继续修改当前网页，例如：首屏更高级、增加筛选器、改成杂志排版、缩略图更贴合主题"></textarea>
+        <div id="refineModeStatus" class="refine-mode-status">二次修改</div>
         <div class="refine-actions">
           <button id="refineBtn" class="small-btn" type="button">基于当前结果修改</button>
         </div>
@@ -544,6 +654,43 @@
   <script>
     const HISTORY_KEY = "ai-web-maker-history-v1";
     const HISTORY_LIMIT = 10;
+    const REFINE_BUTTON_LABELS = {
+      normal: "基于当前结果修改",
+      block: "修改选中区块",
+      loading: "正在修改..."
+    };
+    const BLOCK_REFINE_BUTTON_LABELS = {
+      normal: "只修改选中区块",
+      block: "取消选中区块修改",
+      loading: "正在修改..."
+    };
+    const REFINE_PLACEHOLDERS = {
+      normal: "继续修改当前网页，例如：首屏更高级、增加筛选器、改成杂志排版、缩略图更贴合主题",
+      block: "只修改选中区块，例如：重写这张卡片文案、调整这个区块排版、增加一个醒目数据徽章"
+    };
+    const EMPTY_DOC_HTML = "<!DOCTYPE html><html><body></body></html>";
+    const INTERACTIVE_SELECTOR = "button, a[href], input, select, textarea, [role='button'], [role='tab'], [data-action]";
+    const MEDIA_SELECTOR = "svg, canvas, img, video, picture";
+    const DATA_SELECTOR = "table, ul, ol, dl, progress, meter";
+    const STRUCTURE_SELECTOR = "section, article, header, footer, nav, aside, form";
+    const IGNORED_BLOCK_TAGS = new Set(["script", "style", "meta", "link", "title", "br", "path", "defs", "lineargradient", "stop"]);
+    const STRUCTURAL_BLOCK_TAGS = new Set(["section", "article", "header", "footer", "nav", "aside", "form", "figure", "table"]);
+    const SIMPLE_CONTAINER_TAGS = new Set(["div", "li"]);
+    const BLOCK_CLASS_ID_PATTERN = /(hero|banner|section|panel|card|grid|list|item|feature|metric|stat|kpi|chart|graph|table|timeline|filter|search|form|tool|calculator|compare|pricing|source|summary|cta|tabs?|modal|accordion|carousel|rank|result|content|insight)/i;
+    const BLOCK_SELECTOR = [
+      "body > :not(script):not(style)",
+      "section", "article", "header", "footer", "nav", "aside", "main > *",
+      "form", "figure", "table", "ul", "ol",
+      "[role='region']", "[role='group']", "[role='tablist']",
+      "[class*='hero']", "[class*='section']", "[class*='panel']", "[class*='card']", "[class*='grid']",
+      "[class*='list']", "[class*='item']", "[class*='feature']", "[class*='metric']", "[class*='stat']",
+      "[class*='kpi']", "[class*='chart']", "[class*='graph']", "[class*='table']", "[class*='timeline']",
+      "[class*='filter']", "[class*='search']", "[class*='form']", "[class*='tool']", "[class*='calculator']",
+      "[class*='compare']", "[class*='pricing']", "[class*='source']", "[class*='summary']", "[class*='cta']",
+      "[class*='tab']", "[class*='accordion']", "[class*='carousel']", "[class*='rank']", "[class*='result']",
+      "[id*='hero']", "[id*='section']", "[id*='chart']", "[id*='filter']", "[id*='search']", "[id*='form']",
+      "[id*='tool']", "[id*='table']", "[id*='summary']"
+    ].join(", ");
 
     const $ = (id) => document.getElementById(id);
     const promptInput = $("prompt");
@@ -572,12 +719,15 @@
     const saveBtn = $("saveBtn");
     const deployBtn = $("deployBtn");
     const refineInput = $("refineInput");
+    const refineModeStatus = $("refineModeStatus");
     const refineBtn = $("refineBtn");
     const selectBlockBtn = $("selectBlockBtn");
     const moveBlockUpBtn = $("moveBlockUpBtn");
     const moveBlockDownBtn = $("moveBlockDownBtn");
     const deleteBlockBtn = $("deleteBlockBtn");
     const refineSelectedBtn = $("refineSelectedBtn");
+    const blockActions = refineSelectedBtn.closest(".block-actions");
+    const refineActions = refineBtn.closest(".refine-actions");
     const blockStatus = $("blockStatus");
     const blockList = $("blockList");
     const deployResult = $("deployResult");
@@ -600,6 +750,7 @@
     let visualProgressTimer = null;
     let visualProgress = 0;
     let blockSelectMode = false;
+    let blockRefineMode = false;
     let selectedBlock = null;
     let pendingPreviewFocus = null;
     let pendingPreviewScroll = null;
@@ -616,12 +767,17 @@
       failed: 100
     };
 
+    function setSelectMenuOpen(wrap, menu, open) {
+      wrap.classList.toggle("is-open", open);
+      menu.classList.toggle("is-open", open);
+    }
+
     function updateSelect(select, label, menu, options, value) {
       const option = options.find((item) => item.dataset.value === value) || options[0];
       select.value = option.dataset.value;
       label.innerHTML = option.innerHTML;
       options.forEach((item) => item.classList.toggle("is-active", item === option));
-      menu.classList.remove("is-open");
+      setSelectMenuOpen(menu.closest(".custom-select"), menu, false);
     }
 
     function updateResearchSearchMode() {
@@ -636,18 +792,18 @@
     function updateStyle(value) { updateSelect(styleSelect, styleLabel, styleMenu, styleOptions, value); }
 
     modelTrigger.addEventListener("click", () => {
-      modelMenu.classList.toggle("is-open");
-      styleMenu.classList.remove("is-open");
+      setSelectMenuOpen(modelWrap, modelMenu, !modelMenu.classList.contains("is-open"));
+      setSelectMenuOpen(styleWrap, styleMenu, false);
     });
     styleTrigger.addEventListener("click", () => {
-      styleMenu.classList.toggle("is-open");
-      modelMenu.classList.remove("is-open");
+      setSelectMenuOpen(styleWrap, styleMenu, !styleMenu.classList.contains("is-open"));
+      setSelectMenuOpen(modelWrap, modelMenu, false);
     });
     modelOptions.forEach((option) => option.addEventListener("click", () => updateModel(option.dataset.value)));
     styleOptions.forEach((option) => option.addEventListener("click", () => updateStyle(option.dataset.value)));
     document.addEventListener("click", (event) => {
-      if (!modelWrap.contains(event.target)) modelMenu.classList.remove("is-open");
-      if (!styleWrap.contains(event.target)) styleMenu.classList.remove("is-open");
+      if (!modelWrap.contains(event.target)) setSelectMenuOpen(modelWrap, modelMenu, false);
+      if (!styleWrap.contains(event.target)) setSelectMenuOpen(styleWrap, styleMenu, false);
     });
     updateModel(modelSelect.value);
     updateStyle(styleSelect.value);
@@ -735,7 +891,7 @@
     }
 
     function parseCurrentHtml() {
-      return new DOMParser().parseFromString(currentHtml || "<!DOCTYPE html><html><body></body></html>", "text/html");
+      return new DOMParser().parseFromString(currentHtml || EMPTY_DOC_HTML, "text/html");
     }
     function serializeDoc(doc) {
       return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
@@ -768,7 +924,7 @@
     }
     function isIgnoredBlockElement(element) {
       if (!element || !element.tagName) return true;
-      return ["script", "style", "meta", "link", "title", "br", "path", "defs", "lineargradient", "stop"].includes(element.tagName.toLowerCase());
+      return IGNORED_BLOCK_TAGS.has(element.tagName.toLowerCase());
     }
     function hasMeaningfulText(element) {
       return (element.innerText || element.textContent || "").replace(/\s+/g, " ").trim().length >= 10;
@@ -779,60 +935,117 @@
       const classId = `${element.id || ""} ${element.className || ""}`.toLowerCase();
       const childCount = element.children.length;
       const textLength = (element.innerText || element.textContent || "").replace(/\s+/g, " ").trim().length;
-      const interactiveCount = element.querySelectorAll("button, a[href], input, select, textarea, [role='button'], [role='tab'], [data-action]").length;
-      const mediaCount = element.querySelectorAll("svg, canvas, img, video, picture").length;
-      const dataCount = element.querySelectorAll("table, ul, ol, dl, progress, meter").length;
       let score = 0;
-      if (["section", "article", "header", "footer", "nav", "aside", "form", "figure", "table"].includes(tag)) score += 4;
-      if (["div", "li"].includes(tag) && childCount >= 2 && hasMeaningfulText(element)) score += 2;
-      if (/(hero|banner|section|panel|card|grid|list|item|feature|metric|stat|kpi|chart|graph|table|timeline|filter|search|form|tool|calculator|compare|pricing|source|summary|cta|tabs?|modal|accordion|carousel|rank|result|content|insight)/i.test(classId)) score += 4;
+      if (STRUCTURAL_BLOCK_TAGS.has(tag)) score += 4;
+      if (SIMPLE_CONTAINER_TAGS.has(tag) && childCount >= 2 && hasMeaningfulText(element)) score += 2;
+      if (BLOCK_CLASS_ID_PATTERN.test(classId)) score += 4;
+      const interactiveCount = element.querySelectorAll(INTERACTIVE_SELECTOR).length;
       if (interactiveCount) score += Math.min(5, interactiveCount + 2);
-      if (mediaCount) score += 2;
-      if (dataCount) score += 2;
+      if (element.querySelector(MEDIA_SELECTOR)) score += 2;
+      if (element.querySelector(DATA_SELECTOR)) score += 2;
       if (childCount >= 3) score += 1;
       if (textLength >= 25 && textLength <= 1200) score += 2;
       if (textLength > 1800) score -= 3;
-      if (element.querySelectorAll("section, article, header, footer, nav, aside, form").length > 4) score -= 3;
+      if (element.querySelectorAll(STRUCTURE_SELECTOR).length > 4) score -= 3;
       return score;
     }
     function isEditableBlock(element) {
       return getBlockScore(element) >= 4;
     }
     function getCandidateBlocks(doc) {
-      const selector = [
-        "body > :not(script):not(style)",
-        "section", "article", "header", "footer", "nav", "aside", "main > *",
-        "form", "figure", "table", "ul", "ol",
-        "[role='region']", "[role='group']", "[role='tablist']",
-        "[class*='hero']", "[class*='section']", "[class*='panel']", "[class*='card']", "[class*='grid']",
-        "[class*='list']", "[class*='item']", "[class*='feature']", "[class*='metric']", "[class*='stat']",
-        "[class*='kpi']", "[class*='chart']", "[class*='graph']", "[class*='table']", "[class*='timeline']",
-        "[class*='filter']", "[class*='search']", "[class*='form']", "[class*='tool']", "[class*='calculator']",
-        "[class*='compare']", "[class*='pricing']", "[class*='source']", "[class*='summary']", "[class*='cta']",
-        "[class*='tab']", "[class*='accordion']", "[class*='carousel']", "[class*='rank']", "[class*='result']",
-        "[id*='hero']", "[id*='section']", "[id*='chart']", "[id*='filter']", "[id*='search']", "[id*='form']",
-        "[id*='tool']", "[id*='table']", "[id*='summary']"
-      ].join(", ");
       const seen = new Set();
-      const candidates = Array.from(doc.querySelectorAll(selector)).filter((element) => {
-        if (!element.parentElement || seen.has(element) || !isEditableBlock(element)) return false;
+      const candidates = [];
+      doc.querySelectorAll(BLOCK_SELECTOR).forEach((element) => {
+        if (!element.parentElement || seen.has(element)) return;
         seen.add(element);
-        return true;
+        const score = getBlockScore(element);
+        if (score < 4) return;
+        candidates.push({
+          element,
+          score,
+          depth: getElementPath(element).split(">").length
+        });
       });
       return candidates
-        .sort((a, b) => {
-          const depthA = getElementPath(a).split(">").length;
-          const depthB = getElementPath(b).split(">").length;
-          return depthA - depthB || getBlockScore(b) - getBlockScore(a);
-        })
-        .slice(0, 48);
+        .sort((a, b) => a.depth - b.depth || b.score - a.score)
+        .slice(0, 48)
+        .map((item) => item.element);
     }
     function getSelectedElement(doc = parseCurrentHtml()) {
       if (!selectedBlock?.path) return null;
       try { return doc.querySelector(selectedBlock.path); } catch { return null; }
     }
+    function getSelectedRefineInfo() {
+      const doc = parseCurrentHtml();
+      const element = getSelectedElement(doc);
+      if (!element || element === doc.body) return null;
+      return {
+        path: selectedBlock.path,
+        label: getElementLabel(element),
+        html: element.outerHTML,
+        pageHtml: serializeDoc(doc)
+      };
+    }
+    function pulseModeControls() {
+      refineModeStatus.classList.remove("is-switching");
+      void refineModeStatus.offsetWidth;
+      refineModeStatus.classList.add("is-switching");
+      setTimeout(() => refineModeStatus.classList.remove("is-switching"), 150);
+    }
+    function reserveButtonWidth(button, labels) {
+      const clone = button.cloneNode(false);
+      clone.style.position = "absolute";
+      clone.style.visibility = "hidden";
+      clone.style.pointerEvents = "none";
+      clone.style.width = "auto";
+      clone.style.minWidth = "0";
+      clone.style.whiteSpace = "nowrap";
+      document.body.appendChild(clone);
+      const width = Math.ceil(Math.max(...labels.map((label) => {
+        clone.textContent = label;
+        return clone.getBoundingClientRect().width;
+      })));
+      clone.remove();
+      button.style.minWidth = `${width}px`;
+    }
+    function reserveModeButtonWidths() {
+      reserveButtonWidth(refineBtn, Object.values(REFINE_BUTTON_LABELS));
+      reserveButtonWidth(refineSelectedBtn, Object.values(BLOCK_REFINE_BUTTON_LABELS));
+    }
+    function setModeButtonText(button, text) {
+      if (button.textContent === text) return;
+      button.animate(
+        [{ opacity: 0.72, transform: "scale(0.985)" }, { opacity: 1, transform: "scale(1)" }],
+        { duration: 220, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+      );
+      button.textContent = text;
+    }
+    function animateModeLayoutChange(updateControls) {
+      [refineBtn, refineSelectedBtn].forEach((element) => element.classList.add("is-layout-animating"));
+      updateControls();
+      setTimeout(() => {
+        [refineBtn, refineSelectedBtn].forEach((element) => element.classList.remove("is-layout-animating"));
+      }, 230);
+    }
+    function setBlockRefineMode(enabled) {
+      const changed = blockRefineMode !== enabled;
+      const updateControls = () => {
+        blockRefineMode = enabled;
+        refineModeStatus.textContent = blockRefineMode ? "区块修改" : "二次修改";
+        refineModeStatus.classList.toggle("is-block", blockRefineMode);
+        setModeButtonText(refineSelectedBtn, blockRefineMode ? BLOCK_REFINE_BUTTON_LABELS.block : BLOCK_REFINE_BUTTON_LABELS.normal);
+        setModeButtonText(refineBtn, blockRefineMode ? REFINE_BUTTON_LABELS.block : REFINE_BUTTON_LABELS.normal);
+        refineInput.placeholder = blockRefineMode ? REFINE_PLACEHOLDERS.block : REFINE_PLACEHOLDERS.normal;
+      };
+      if (changed) {
+        animateModeLayoutChange(updateControls);
+      } else {
+        updateControls();
+      }
+      if (changed) pulseModeControls();
+    }
     function setSelectedBlockFromElement(element) {
-      if (!element) {
+      if (!element || element === element.ownerDocument.body) {
         selectedBlock = null;
       } else {
         selectedBlock = {
@@ -843,6 +1056,16 @@
       }
       renderBlockEditor();
       highlightPreviewSelection();
+    }
+    function clearPreviewHover() {
+      const doc = preview.contentDocument;
+      if (!doc) return;
+      doc.querySelectorAll(".__ai_editor_hover").forEach((item) => item.classList.remove("__ai_editor_hover"));
+    }
+    function clearPreviewSelection() {
+      const doc = preview.contentDocument;
+      if (!doc) return;
+      doc.querySelectorAll(".__ai_editor_selected").forEach((item) => item.classList.remove("__ai_editor_selected"));
     }
     function renderBlockEditor() {
       if (!currentHtml) {
@@ -858,6 +1081,7 @@
         : blockSelectMode ? "点选已开启：在预览里点击一个区块。" : "可从列表选择区块，或开启点选后在预览里点击。";
       selectBlockBtn.textContent = blockSelectMode ? "关闭点选" : "开启点选";
       blockList.innerHTML = "";
+      const fragment = document.createDocumentFragment();
       blocks.forEach((block, index) => {
         const path = getElementPath(block);
         const chip = document.createElement("button");
@@ -865,8 +1089,9 @@
         chip.type = "button";
         chip.textContent = getElementLabel(block, index + 1);
         chip.addEventListener("click", () => setSelectedBlockFromElement(block));
-        blockList.appendChild(chip);
+        fragment.appendChild(chip);
       });
+      blockList.appendChild(fragment);
       if (!blocks.length) blockList.innerHTML = '<div class="block-status">当前页面没有识别到可管理区块。</div>';
     }
     function installPreviewEditor() {
@@ -883,7 +1108,7 @@
         .__ai_editor_selected {
           outline: 3px solid #7c3aed !important;
           outline-offset: 4px !important;
-          transition: outline-color 0.28s ease, outline-offset 0.28s ease, box-shadow 0.45s ease, background-color 0.45s ease, transform 0.45s ease !important;
+          transition: outline-color 0.36s cubic-bezier(0.22, 1, 0.36, 1), outline-offset 0.36s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.48s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.36s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.16, 1, 0.3, 1) !important;
         }
         .__ai_editor_focus_done {
           outline-color: #06b6d4 !important;
@@ -902,10 +1127,16 @@
         return target.closest("body > *") || doc.body;
       };
       doc.addEventListener("mouseover", (event) => {
-        if (!blockSelectMode) return;
+        if (!blockSelectMode) {
+          clearPreviewHover();
+          return;
+        }
         const block = findBlock(event.target);
         doc.querySelectorAll(".__ai_editor_hover").forEach((item) => item.classList.remove("__ai_editor_hover"));
         if (block) block.classList.add("__ai_editor_hover");
+      }, true);
+      doc.addEventListener("mouseout", () => {
+        if (!blockSelectMode) clearPreviewHover();
       }, true);
       doc.addEventListener("click", (event) => {
         if (!blockSelectMode) return;
@@ -919,7 +1150,7 @@
     function highlightPreviewSelection() {
       const doc = preview.contentDocument;
       if (!doc) return;
-      doc.querySelectorAll(".__ai_editor_selected").forEach((item) => item.classList.remove("__ai_editor_selected"));
+      clearPreviewSelection();
       if (!selectedBlock?.path) return;
       try {
         const element = doc.querySelector(selectedBlock.path);
@@ -970,7 +1201,7 @@
       const dyA = firstA.top - lastA.top;
       const dxB = firstB.left - lastB.left;
       const dyB = firstB.top - lastB.top;
-      const options = { duration: 620, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+      const options = { duration: 520, easing: "cubic-bezier(0.16, 1, 0.3, 1)" };
       const animA = element.animate([
         { transform: `translate(${dxA}px, ${dyA}px) scale(1.025)`, zIndex: 2, boxShadow: "0 20px 46px rgba(15,23,42,0.18)" },
         { transform: "translate(0, 0) scale(1)", zIndex: 2, boxShadow: "0 0 0 rgba(15,23,42,0)" }
@@ -1036,6 +1267,7 @@
       if (action === "delete") {
         element.remove();
         selectedBlock = null;
+        setBlockRefineMode(false);
         return applyManagedDoc(doc, "已删除选中区块。");
       }
       if (action === "up") {
@@ -1099,14 +1331,16 @@
         sources.style.display = "none";
         return;
       }
+      const fragment = document.createDocumentFragment();
       for (const item of searchResults) {
         const row = document.createElement("div");
         row.className = "source-item";
         const meta = [item.freshnessLabel, item.publishedDate].filter(Boolean).join(" / ");
         const link = item.url ? `<a href="${item.url}" target="_blank" rel="noopener noreferrer">${item.title}</a>` : item.title;
         row.innerHTML = `${item.index}. ${link}${meta ? ` <span>(${meta})</span>` : ""}`;
-        sourceList.appendChild(row);
+        fragment.appendChild(row);
       }
+      sourceList.appendChild(fragment);
       sources.style.display = "block";
     }
     sourcesToggle.addEventListener("click", () => sources.classList.toggle("is-open"));
@@ -1115,12 +1349,22 @@
       try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; }
     }
     function setHistory(items) { localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, HISTORY_LIMIT))); }
+    function centerPreviewFrame() {
+      if (!preview) return;
+      const rect = preview.getBoundingClientRect();
+      const targetTop = window.scrollY + rect.top - ((window.innerHeight - rect.height) / 2);
+      window.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+    }
+    function schedulePreviewCentering() {
+      requestAnimationFrame(centerPreviewFrame);
+      setTimeout(centerPreviewFrame, 260);
+    }
     function setHistoryOpen(open) {
       historyOpen = open;
       historyPanel.classList.toggle("is-open", historyOpen);
       historyToggleBtn.textContent = historyOpen ? "收起" : "展开";
       if (historyOpen && result.style.display !== "none") {
-        setTimeout(() => result.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+        schedulePreviewCentering();
       }
     }
     function saveHistoryItem(item) {
@@ -1138,7 +1382,7 @@
       if (!row) return removeItem();
       row.style.maxHeight = `${row.offsetHeight}px`;
       requestAnimationFrame(() => row.classList.add("is-removing"));
-      setTimeout(removeItem, 240);
+      setTimeout(removeItem, 380);
     }
     function createBlobUrl(html) {
       if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
@@ -1162,6 +1406,7 @@
       currentHtml = item.html || "";
       currentSearchResults = item.searchResults || [];
       selectedBlock = null;
+      setBlockRefineMode(false);
       promptInput.value = "";
       updateModel(item.modelUsed || "deepseek-chat");
       updateStyle(item.style || "auto");
@@ -1177,6 +1422,7 @@
       result.style.display = "block";
       result.classList.add("is-visible");
       renderHistory();
+      schedulePreviewCentering();
     }
     function retractHistoryItem() {
       activeHistoryId = null;
@@ -1184,6 +1430,7 @@
       currentHtml = "";
       currentSearchResults = [];
       selectedBlock = null;
+      setBlockRefineMode(false);
       refineInput.value = "";
       preview.removeAttribute("src");
       preview.removeAttribute("srcdoc");
@@ -1207,6 +1454,7 @@
         setHistoryOpen(false);
         return;
       }
+      const fragment = document.createDocumentFragment();
       for (const item of items) {
         const row = document.createElement("div");
         row.className = "history-item";
@@ -1235,8 +1483,9 @@
         deleteBtn.textContent = "删除";
         deleteBtn.addEventListener("click", () => deleteHistoryItem(item.id));
         actions.append(openBtn, saveHistoryBtn, deleteBtn);
-        historyList.appendChild(row);
+        fragment.appendChild(row);
       }
+      historyList.appendChild(fragment);
     }
 
     generateBtn.addEventListener("click", async () => {
@@ -1255,6 +1504,7 @@
       errorBox.style.display = "none";
       deployResult.textContent = "";
       result.style.display = "none";
+      setBlockRefineMode(false);
 
       try {
         const data = await fetchJson("/generate-job", {
@@ -1306,14 +1556,14 @@
       }
 
       const finalInstruction = selectedInfo
-        ? `只修改我选中的这个区块，尽量不要改动页面其它部分。选中区块 CSS 路径：${selectedInfo.path}\n\n当前选中区块 HTML：\n${selectedInfo.html}\n\n修改要求：${instruction}`
+        ? `只修改选中区块，并让修改结果有明确可见差异：${instruction}`
         : instruction;
 
       refineBtn.disabled = true;
       refineSelectedBtn.disabled = true;
       generateBtn.disabled = true;
-      refineBtn.textContent = "正在修改...";
-      refineSelectedBtn.textContent = "正在修改...";
+      refineBtn.textContent = REFINE_BUTTON_LABELS.loading;
+      refineSelectedBtn.textContent = BLOCK_REFINE_BUTTON_LABELS.loading;
       loading.style.display = "block";
       showProgress("正在准备修改当前网页...");
       errorBox.style.display = "none";
@@ -1325,9 +1575,14 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             instruction: finalInstruction,
-            html: currentHtml,
+            html: selectedInfo?.pageHtml || currentHtml,
             model: modelSelect.value,
             style: styleSelect.value,
+            selectedBlock: selectedInfo ? {
+              path: selectedInfo.path,
+              label: selectedInfo.label,
+              html: selectedInfo.html
+            } : null,
             searchResults: currentSearchResults
           })
         });
@@ -1336,6 +1591,7 @@
         const resultData = await waitForGenerateJob(data.jobId);
         const originalPrompt = promptInput.value.trim() || "未命名网页";
         const previousScroll = selectedInfo ? capturePreviewScroll() : null;
+        if (selectedInfo) queuePreviewFocus(selectedInfo.path, selectedInfo.label);
         showResultData(resultData);
         if (previousScroll) setTimeout(() => restorePreviewScroll(previousScroll), 80);
         saveHistoryItem({
@@ -1361,8 +1617,7 @@
         refineBtn.disabled = false;
         refineSelectedBtn.disabled = false;
         generateBtn.disabled = false;
-        refineBtn.textContent = "基于当前结果修改";
-        refineSelectedBtn.textContent = "只修改选中区块";
+        setBlockRefineMode(blockRefineMode);
         loading.style.display = "none";
       }
     }
@@ -1370,6 +1625,7 @@
     saveBtn.addEventListener("click", () => downloadHtml(currentHtml, currentFilename || "ai-page.html"));
     preview.addEventListener("load", () => {
       installPreviewEditor();
+      if (!blockSelectMode) clearPreviewHover();
       renderBlockEditor();
       if (pendingPreviewScroll) {
         const scroll = pendingPreviewScroll;
@@ -1380,27 +1636,37 @@
     });
     selectBlockBtn.addEventListener("click", () => {
       blockSelectMode = !blockSelectMode;
+      if (!blockSelectMode) {
+        selectedBlock = null;
+        setBlockRefineMode(false);
+        clearPreviewHover();
+        clearPreviewSelection();
+      }
       renderBlockEditor();
       installPreviewEditor();
     });
     moveBlockUpBtn.addEventListener("click", () => safelyManageSelectedBlock("up"));
     moveBlockDownBtn.addEventListener("click", () => safelyManageSelectedBlock("down"));
     deleteBlockBtn.addEventListener("click", () => safelyManageSelectedBlock("delete"));
-    refineBtn.addEventListener("click", () => runRefine(refineInput.value.trim(), refineInput.value.trim()));
+    refineBtn.addEventListener("click", () => {
+      const instruction = refineInput.value.trim();
+      const selectedInfo = blockRefineMode ? getSelectedRefineInfo() : null;
+      if (blockRefineMode && !selectedInfo) {
+        deployResult.textContent = "区块修改已开启，请先选择一个要修改的区块。";
+        return;
+      }
+      runRefine(instruction, blockRefineMode ? `区块修改：${instruction}` : instruction, selectedInfo);
+    });
     refineSelectedBtn.addEventListener("click", () => {
-      const doc = parseCurrentHtml();
-      const element = getSelectedElement(doc);
-      if (!element) {
+      if (blockRefineMode) {
+        setBlockRefineMode(false);
+        return;
+      }
+      if (!getSelectedRefineInfo()) {
         deployResult.textContent = "先选择一个要修改的区块。";
         return;
       }
-      const instruction = refineInput.value.trim();
-      const selectedInfo = {
-        path: selectedBlock.path,
-        label: getElementLabel(element),
-        html: element.outerHTML
-      };
-      runRefine(instruction, `局部修改：${instruction}`, selectedInfo);
+      setBlockRefineMode(true);
     });
     historyToggleBtn.addEventListener("click", () => setHistoryOpen(!historyOpen));
     clearHistoryBtn.addEventListener("click", () => { setHistory([]); retractHistoryItem(); });
@@ -1426,6 +1692,7 @@
       }
     });
 
+    reserveModeButtonWidths();
     renderHistory();
   </script>
 </body>

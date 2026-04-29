@@ -1,6 +1,5 @@
 .env
 node_modules/
-outputs/
 cloudflared.log
 cloudflared.previous.log
 *.log

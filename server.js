@@ -26,6 +26,24 @@ const SEARCH_SNIPPET_LIMIT = Number(process.env.SEARCH_SNIPPET_LIMIT || 180);
 const searchCache = new Map();
 const inFlightSearches = new Map();
 const generateJobs = new Map();
+const HTML_FENCE_RE = /```html/gi;
+const JSON_FENCE_RE = /```json/gi;
+const CODE_FENCE_RE = /```/g;
+const HTML_START_RE = /<!doctype html|<html[\s>]/i;
+const HTML_END_RE = /<\/html>/gi;
+const COMPLETE_HTML_RE = /<\/html>\s*$/i;
+const SCRIPT_OPEN_RE = /<script\b[^>]*>/gi;
+const SCRIPT_CLOSE_RE = /<\/script>/gi;
+const SCRIPT_BODY_RE = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+const SCRIPT_TAG_RE = /<script[\s>]/i;
+const COMPACT_SPACE_RE = /\s+/g;
+const INTERACTIVE_HINTS = [
+  /<button[\s>]/i,
+  /<select[\s>]/i,
+  /<input[\s>]/i,
+  /data-action=/i,
+  /class=["'][^"']*(tab|modal|dropdown|accordion|filter|copy|random|calculator|carousel|wheel)/i
+];
 
 const MODEL_OPTIONS = {
   "deepseek-chat": { label: "快速模式", temperature: 0.8 },
@@ -112,9 +130,9 @@ function setStage(job, stage) {
 }
 
 function cleanHtml(text = "") {
-  const stripped = text.replace(/```html/gi, "").replace(/```/g, "").trim();
-  const start = stripped.search(/<!doctype html|<html[\s>]/i);
-  const endMatch = stripped.match(/<\/html>/gi);
+  const stripped = text.replace(HTML_FENCE_RE, "").replace(CODE_FENCE_RE, "").trim();
+  const start = stripped.search(HTML_START_RE);
+  const endMatch = stripped.match(HTML_END_RE);
   if (start !== -1 && endMatch && endMatch.length) {
     const lastEnd = stripped.toLowerCase().lastIndexOf("</html>") + "</html>".length;
     return stripped.slice(start, lastEnd).trim();
@@ -124,13 +142,13 @@ function cleanHtml(text = "") {
 
 function cleanJson(text = "") {
   return text
-    .replace(/```json/gi, "")
-    .replace(/```/g, "")
+    .replace(JSON_FENCE_RE, "")
+    .replace(CODE_FENCE_RE, "")
     .trim();
 }
 
 function hasCompleteHtml(text = "") {
-  return /<\/html>\s*$/i.test(cleanHtml(text));
+  return COMPLETE_HTML_RE.test(cleanHtml(text));
 }
 
 async function createCompletionWithContinuation(payload, options = {}) {
@@ -206,18 +224,72 @@ function applyHtmlPatches(html, patches) {
   return updated;
 }
 
+function compactForComparison(value = "") {
+  return String(value).replace(COMPACT_SPACE_RE, " ").trim();
+}
+
+function patchHasVisibleChange(patch) {
+  return compactForComparison(patch.find) !== compactForComparison(patch.replace);
+}
+
+function getOuterTagName(html = "") {
+  const match = String(html).trim().match(/^<([a-z][\w:-]*)\b/i);
+  return match ? match[1].toLowerCase() : "";
+}
+
+function assertSelectedBlockBoundary(originalBlock, updatedBlock) {
+  const originalTag = getOuterTagName(originalBlock);
+  const updatedTag = getOuterTagName(updatedBlock);
+  if (!originalTag || originalTag !== updatedTag) {
+    throw new Error("局部修改失败：AI 改变了选中区块的外层结构，请重新描述更具体的局部修改。");
+  }
+
+  if (/<\/?(?:html|head|body|style|script|link|meta|title)\b/i.test(updatedBlock)) {
+    throw new Error("局部修改失败：AI 试图写入会影响全局页面的标签。请把要求限制在这个区块内部的文字、布局或内联样式。");
+  }
+}
+
+function composeSelectedBlockPatch(currentHtml, selectedHtml, patches) {
+  if (!selectedHtml || !currentHtml.includes(selectedHtml)) {
+    throw new Error("局部修改失败：选中区块和当前页面不一致，请重新点选这个区块后再试。");
+  }
+
+  let updatedBlock = selectedHtml;
+  for (const patch of patches.slice(0, 12)) {
+    const find = typeof patch.find === "string" ? patch.find : "";
+    const replace = typeof patch.replace === "string" ? patch.replace : "";
+    if (!find) throw new Error("局部修改失败：AI 返回的局部补丁缺少 find 字段。");
+    if (find === selectedHtml) {
+      updatedBlock = replace;
+      continue;
+    }
+    if (!selectedHtml.includes(find) || !updatedBlock.includes(find)) {
+      throw new Error("局部修改失败：AI 返回的补丁没有匹配到选中区块，请换一个更具体的修改要求再试。");
+    }
+    updatedBlock = updatedBlock.replace(find, replace);
+    assertSelectedBlockBoundary(selectedHtml, updatedBlock);
+  }
+
+  assertSelectedBlockBoundary(selectedHtml, updatedBlock);
+  const selectedPatch = { find: selectedHtml, replace: updatedBlock };
+  if (!patchHasVisibleChange(selectedPatch)) {
+    throw new Error("局部修改失败：AI 没有对选中区块做出有效变化，请把修改要求说得更具体一些。");
+  }
+  return [selectedPatch];
+}
+
 function assertInteractiveHtml(html) {
-  if (!/<\/html>\s*$/i.test(html)) {
+  if (!COMPLETE_HTML_RE.test(html)) {
     throw new Error("生成结果不完整，HTML 没有正常结束。请重试，或减少一次修改的内容。");
   }
 
-  const scriptOpenCount = (html.match(/<script\b[^>]*>/gi) || []).length;
-  const scriptCloseCount = (html.match(/<\/script>/gi) || []).length;
+  const scriptOpenCount = (html.match(SCRIPT_OPEN_RE) || []).length;
+  const scriptCloseCount = (html.match(SCRIPT_CLOSE_RE) || []).length;
   if (scriptOpenCount !== scriptCloseCount) {
     throw new Error("生成结果不完整，脚本没有正常闭合。请重试，或减少一次修改的内容。");
   }
 
-  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
+  const scripts = [...html.matchAll(SCRIPT_BODY_RE)].map((match) => match[1]);
   for (const script of scripts) {
     try {
       new Function(script);
@@ -226,15 +298,8 @@ function assertInteractiveHtml(html) {
     }
   }
 
-  const hasScript = /<script[\s>]/i.test(html);
-  const interactiveHints = [
-    /<button[\s>]/i,
-    /<select[\s>]/i,
-    /<input[\s>]/i,
-    /data-action=/i,
-    /class=["'][^"']*(tab|modal|dropdown|accordion|filter|copy|random|calculator|carousel|wheel)/i
-  ];
-  const hasInteractiveElement = interactiveHints.some((pattern) => pattern.test(html));
+  const hasScript = SCRIPT_TAG_RE.test(html);
+  const hasInteractiveElement = INTERACTIVE_HINTS.some((pattern) => pattern.test(html));
 
   if (hasInteractiveElement && !hasScript) {
     throw new Error("生成结果包含交互控件，但缺少脚本逻辑。请重新生成或减少交互要求。");
@@ -444,7 +509,7 @@ async function searchWebLayered(query) {
 }
 
 function truncateText(text = "", limit = SEARCH_SNIPPET_LIMIT) {
-  const compact = String(text).replace(/\s+/g, " ").trim();
+  const compact = String(text).replace(COMPACT_SPACE_RE, " ").trim();
   return compact.length > limit ? `${compact.slice(0, limit)}...` : compact;
 }
 
@@ -484,6 +549,13 @@ function validateRefineInput(body) {
   const currentHtml = body.html;
   const selectedModel = body.model || "deepseek-chat";
   const selectedStyle = body.style || "auto";
+  const selectedBlock = body.selectedBlock && typeof body.selectedBlock === "object"
+    ? {
+        path: typeof body.selectedBlock.path === "string" ? body.selectedBlock.path : "",
+        label: typeof body.selectedBlock.label === "string" ? body.selectedBlock.label : "",
+        html: typeof body.selectedBlock.html === "string" ? body.selectedBlock.html : ""
+      }
+    : null;
 
   if (!MODEL_OPTIONS[selectedModel]) throw new Error("不支持这个模型。");
   if (!STYLE_OPTIONS[selectedStyle]) throw new Error("不支持这个页面风格。");
@@ -491,7 +563,11 @@ function validateRefineInput(body) {
   if (!instruction || !instruction.trim()) throw new Error("先输入你想怎么修改当前网页。");
   if (currentHtml.length > 220000) throw new Error("当前网页太大，无法继续修改。");
 
-  return { instruction: instruction.trim(), currentHtml, selectedModel, selectedStyle };
+  if (selectedBlock && (!selectedBlock.path || !selectedBlock.html)) {
+    throw new Error("局部修改缺少选中区块信息，请重新点选区块后再试。");
+  }
+
+  return { instruction: instruction.trim(), currentHtml, selectedModel, selectedStyle, selectedBlock };
 }
 
 function buildSystemPrompt(today, selectedStyle) {
@@ -718,7 +794,7 @@ async function generatePage(body, job = null) {
 
   setStage(job, "preparing");
   let researchPlan = null;
-  if (modelOption.research && hasCompleteHtml(html)) {
+  if (modelOption.research) {
     researchPlan = await createResearchPlan({ userPrompt, selectedModel, selectedStyle, searchContext, today });
   }
 
@@ -812,9 +888,50 @@ ${currentHtml}`
   return parsePatchResponse(completion.content);
 }
 
+async function createPatchForSelectedBlock({ instruction, currentHtml, selectedBlock, selectedModel, selectedStyle, maxTokens = PATCH_OUTPUT_TOKENS }) {
+  if (!currentHtml.includes(selectedBlock.html)) {
+    throw new Error("局部修改失败：选中区块和当前页面不一致，请重新点选这个区块后再试。");
+  }
+
+  const messages = [
+    {
+      role: "system",
+      content: `You are a focused HTML block editor. Return strict JSON only, no Markdown.
+Format: {"patches":[{"find":"an exact string from the selected block","replace":"replacement string"}]}
+Rules:
+- Edit only the selected block HTML provided by the user.
+- Return replacements that stay inside the selected block; never output html/head/body/style/script/link/meta/title tags.
+- Keep the same outer wrapper tag as the selected block. Change its attributes/classes/inline style if needed, but do not replace it with a full page, head/body, style block, or script block.
+- Use inline styles or existing classes for visual changes. Do not rely on adding global CSS.
+- Make the requested change clearly visible; do not return a no-op or tiny cosmetic change unless asked.
+- Prefer replacing the entire selected block when the request affects layout, style, visual hierarchy, or multiple child elements.
+- Preserve valid HTML and existing working interactions unless the user asks to change them.
+- Do not reference content outside the selected block.`
+    },
+    {
+      role: "user",
+      content: `User request: ${instruction}
+Page style preference: ${STYLE_OPTIONS[selectedStyle].label}
+Selected block label: ${selectedBlock.label || selectedBlock.path}
+Selected block CSS path: ${selectedBlock.path}
+
+Selected block HTML:
+${selectedBlock.html}`
+    }
+  ];
+
+  const completionPayload = buildCompletionPayload(selectedModel, messages, maxTokens);
+  if (MODEL_OPTIONS[selectedModel]?.temperature !== undefined) {
+    completionPayload.temperature = Math.min(MODEL_OPTIONS[selectedModel].temperature, 0.25);
+  }
+
+  const completion = await createCompletionWithContinuation(completionPayload);
+  return composeSelectedBlockPatch(currentHtml, selectedBlock.html, parsePatchResponse(completion.content));
+}
+
 async function refinePage(body, job = null) {
   setStage(job, "validating");
-  const { instruction, currentHtml, selectedModel, selectedStyle } = validateRefineInput(body);
+  const { instruction, currentHtml, selectedModel, selectedStyle, selectedBlock } = validateRefineInput(body);
 
   setStage(job, "preparing");
   const messages = [
@@ -854,10 +971,17 @@ ${currentHtml}`
   }
 
   setStage(job, "generating");
-  console.log(`Patching page with model=${selectedModel}, style=${selectedStyle}`);
-  const completion = await createCompletionWithContinuation(completionPayload);
-
-  const patches = parsePatchResponse(completion.content);
+  console.log(`Patching page with model=${selectedModel}, style=${selectedStyle}, selectedBlock=${Boolean(selectedBlock)}`);
+  const patches = selectedBlock
+    ? await createPatchForSelectedBlock({
+        instruction,
+        currentHtml,
+        selectedBlock,
+        selectedModel,
+        selectedStyle,
+        maxTokens: MODEL_OPTIONS[selectedModel]?.research ? RESEARCH_PATCH_TOKENS : PATCH_OUTPUT_TOKENS
+      })
+    : parsePatchResponse((await createCompletionWithContinuation(completionPayload)).content);
   setStage(job, "saving");
   const saved = await saveOutputHtml(applyHtmlPatches(currentHtml, patches));
 
@@ -873,6 +997,22 @@ ${currentHtml}`
     searchResults: Array.isArray(body.searchResults) ? body.searchResults : [],
     searchError: ""
   };
+}
+
+function createGenerateJob() {
+  const now = Date.now();
+  const job = {
+    id: crypto.randomUUID(),
+    status: "running",
+    stage: "queued",
+    stageLabel: STAGE_LABELS.queued,
+    result: null,
+    error: "",
+    createdAt: now,
+    updatedAt: now
+  };
+  generateJobs.set(job.id, job);
+  return job;
 }
 
 app.post("/generate", async (req, res) => {
@@ -902,18 +1042,7 @@ app.post("/generate-job", (req, res) => {
     return res.status(400).json({ error: error.message });
   }
 
-  const jobId = crypto.randomUUID();
-  const job = {
-    id: jobId,
-    status: "running",
-    stage: "queued",
-    stageLabel: STAGE_LABELS.queued,
-    result: null,
-    error: "",
-    createdAt: Date.now(),
-    updatedAt: Date.now()
-  };
-  generateJobs.set(jobId, job);
+  const job = createGenerateJob();
 
   generatePage(req.body, job)
     .then((result) => {
@@ -928,7 +1057,7 @@ app.post("/generate-job", (req, res) => {
       setStage(job, "failed");
     });
 
-  res.json({ jobId, stage: job.stage, stageLabel: job.stageLabel });
+  res.json({ jobId: job.id, stage: job.stage, stageLabel: job.stageLabel });
 });
 
 app.post("/refine-job", (req, res) => {
@@ -938,18 +1067,7 @@ app.post("/refine-job", (req, res) => {
     return res.status(400).json({ error: error.message });
   }
 
-  const jobId = crypto.randomUUID();
-  const job = {
-    id: jobId,
-    status: "running",
-    stage: "queued",
-    stageLabel: STAGE_LABELS.queued,
-    result: null,
-    error: "",
-    createdAt: Date.now(),
-    updatedAt: Date.now()
-  };
-  generateJobs.set(jobId, job);
+  const job = createGenerateJob();
 
   refinePage(req.body, job)
     .then((result) => {
@@ -964,7 +1082,7 @@ app.post("/refine-job", (req, res) => {
       setStage(job, "failed");
     });
 
-  res.json({ jobId, stage: job.stage, stageLabel: job.stageLabel });
+  res.json({ jobId: job.id, stage: job.stage, stageLabel: job.stageLabel });
 });
 
 app.get("/generate-status/:jobId", (req, res) => {
