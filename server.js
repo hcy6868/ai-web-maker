@@ -47,7 +47,7 @@ const INTERACTIVE_HINTS = [
 
 const MODEL_OPTIONS = {
   "deepseek-chat": { label: "快速模式", temperature: 0.8 },
-  "deepseek-reasoner": { label: "思考模式", temperature: 0.45, visualAssets: true },
+  "deepseek-reasoner": { label: "思考模式", temperature: 0.45, visualAssets: true, planning: true, review: true },
   "deepseek-v4-pro": { label: "研究模式", temperature: 0.35, research: true }
 };
 
@@ -652,6 +652,25 @@ function buildVisualAssetRequirement() {
 - 移动端必须可用，复合交互在小屏也不能溢出。`;
 }
 
+function buildComponentLibraryPrompt() {
+  return `
+可复用组件模板库（生成时优先选用并组合，不要每次从零发明同质卡片）：
+- HeroCover：定制首屏，包含主题主视觉、核心结论、辅助说明和一个明确动作/状态。
+- InsightStrip：横向关键指标条，适合 3-5 个数据点或结论摘要。
+- DecisionMatrix：二维对比矩阵，适合方案、产品、风险、优先级比较。
+- TimelineRail：时间线/路线图，适合事件、流程、计划、版本、发展脉络。
+- FilterableList：带筛选/排序/搜索的列表，必须有真实 JS 更新结果。
+- CompareWorkbench：交互式对比器，可切换对象、参数或场景，并更新结果区。
+- ScoreCalculator：评分器/计算器，用户选择或输入后输出建议、分数或等级。
+- SourceDigest：资料来源/更新时间/可信度提示区，用于时效性内容。
+- RiskOpportunity：风险与机会双栏，适合报告、商业、政策、产品决策页。
+- ActionPanel：结尾行动建议/下一步清单，带复制、勾选或展开反馈。
+组件使用规则：
+- 每页选择 4-6 个组件，形成完整信息链路；不要把所有组件都堆上去。
+- 至少 2 个组件要根据当前风格改变外观和交互形态。
+- 如果使用 FilterableList、CompareWorkbench、ScoreCalculator、TimelineRail，必须写可运行 JS。`;
+}
+
 function buildFastSystemPrompt(today, selectedStyle, visualAssetsRequired = false) {
   return `
 你是高级前端网页生成器，只输出可直接打开的完整单文件 HTML，不要 Markdown、解释或代码块。
@@ -674,6 +693,8 @@ function buildFastSystemPrompt(today, selectedStyle, visualAssetsRequired = fals
 风格偏好：
 ${STYLE_OPTIONS[selectedStyle].prompt}
 
+${buildComponentLibraryPrompt()}
+
 ${visualAssetsRequired ? buildVisualAssetRequirement() : ""}
 
 输出策略：
@@ -688,13 +709,16 @@ function buildResearchPlanPrompt(today, selectedStyle) {
 目标：先研究和规划，再交给前端生成器实现。
 当前日期：${today}
 风格偏好：${STYLE_OPTIONS[selectedStyle].label} - ${STYLE_OPTIONS[selectedStyle].prompt}
+${buildComponentLibraryPrompt()}
 JSON 字段：
 {
   "pageType": "页面类型",
   "positioning": "一句话定位",
   "facts": ["关键事实/数据/来源线索，资料不足则标注"],
   "structure": ["4-6 个页面区块，每项说明目的和内容"],
+  "componentPlan": ["从组件模板库中选择 4-6 个组件，并说明每个组件承载的信息任务"],
   "visualDirection": "视觉构图、配色、素材方向",
+  "interactionPlan": "至少一个核心交互模块的状态、输入、输出和反馈",
   "interactions": ["必要且真实可用的交互"],
   "qualityRisks": ["容易出错的地方和规避方式"]
 }
@@ -814,7 +838,9 @@ async function generatePage(body, job = null) {
 
   setStage(job, "preparing");
   let researchPlan = null;
-  if (modelOption.research) {
+  const shouldPlanFirst = modelOption.research || modelOption.planning;
+  const shouldReviewAfterGenerate = modelOption.research || modelOption.review;
+  if (shouldPlanFirst) {
     researchPlan = await createResearchPlan({ userPrompt, selectedModel, selectedStyle, searchContext, today });
   }
 
@@ -829,7 +855,7 @@ async function generatePage(body, job = null) {
   if (researchPlan) {
     messages.push({
       role: "user",
-      content: `研究方案如下，请严格依据它生成页面，但不要把方案 JSON 原样显示出来：\n${JSON.stringify(researchPlan, null, 2)}`
+      content: `页面规划方案如下，请严格依据它生成页面，但不要把方案 JSON 原样显示出来。你必须落实 componentPlan、visualDirection 和 interactionPlan：\n${JSON.stringify(researchPlan, null, 2)}`
     });
   }
   messages.push({ role: "user", content: userPrompt });
@@ -839,7 +865,7 @@ async function generatePage(body, job = null) {
   setStage(job, "generating");
   console.log(`Generating page with model=${selectedModel}, style=${selectedStyle}, webSearch=${useWebSearch}, sources=${searchResults.length}`);
   let completion = await createCompletionWithContinuation(completionPayload, { mode: "html" });
-  if (modelOption.research && !hasCompleteHtml(completion.content)) {
+  if ((modelOption.research || modelOption.planning) && !hasCompleteHtml(completion.content)) {
     const compactMessages = messages.map((message, index) =>
       index === 0 ? { role: "system", content: buildCompactResearchSystemPrompt(today, selectedStyle) } : message
     );
@@ -848,14 +874,14 @@ async function generatePage(body, job = null) {
       content: "上一版输出仍然过长。请重做一个更紧凑但质量完整的版本：正好 4 个主要区块，代码更短，必须完整输出到 </html>。"
     });
     completion = await createCompletionWithContinuation(
-      buildCompletionPayload(selectedModel, compactMessages, RESEARCH_OUTPUT_TOKENS),
+      buildCompletionPayload(selectedModel, compactMessages, modelOption.research ? RESEARCH_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS),
       { mode: "html" }
     );
   }
 
   setStage(job, "saving");
   let html = cleanHtml(completion.content);
-  if (modelOption.research && hasCompleteHtml(html)) {
+  if (shouldReviewAfterGenerate && hasCompleteHtml(html)) {
     const review = await reviewGeneratedHtml({ html, selectedModel, userPrompt, searchContext });
     if (review && review.ok === false && review.fixInstruction) {
       html = await autoRepairHtml({
