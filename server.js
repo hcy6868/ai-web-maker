@@ -630,12 +630,26 @@ ${DEFAULT_INTERACTION.prompt}
 
 function buildVisualAssetRequirement() {
   return `
-Thinking-mode visual asset hard requirement:
-- Must create theme-relevant visual assets inside the HTML, not just colored cards.
-- Include at least one prominent generated cover/hero image and at least 3 distinct thumbnails for key cards/items/sections.
-- Assets must be inline SVG, CSS illustration, CSS texture, icon-composed artwork, or lightweight HTML/CSS data thumbnail. Do not use external image URLs or libraries.
-- Thumbnails must be content-specific and visibly different from each other; no generic blank placeholders.
-- Keep assets compact and reusable so the page remains complete and fast.`;
+思考模式深度输出要求：
+1. 视觉系统必须更完整
+- 不要只做彩色卡片。必须构建一套主题视觉系统：首屏主视觉、图标语言、纹理/图形母题、数据图形样式、区块缩略图风格要相互呼应。
+- 至少包含 1 个显著的主题首屏视觉，以及至少 3 个内容相关且彼此不同的缩略图/插画/数据小图。
+- 视觉素材必须用内联 SVG、CSS 插画、CSS 纹理、图标组合或轻量 HTML/CSS 数据图实现；不能使用外部图片或库。
+- 每个视觉素材要绑定具体内容，例如产品、地点、人物、趋势、流程、榜单、风险或结论，不能是无意义占位图。
+
+2. 交互必须更像完整工具
+- 至少实现 1 个复合交互模块，而不是只有简单按钮：例如对比器、计算器、评分器、筛选排序面板、交互式时间线、方案切换器、路线图筛选、投票/抽取/翻牌工具。
+- 复合交互必须有真实状态变化、结果区、空状态/反馈文案，并能连续使用。
+- 其它交互可以克制，但所有控件都必须能改变页面内容或状态。
+
+3. 信息密度必须更高
+- 主动补齐专题/报告/工具页需要的信息结构：摘要、关键结论、核心数据/证据、对比、风险/限制、行动建议、来源或更新时间。
+- 页面应像完整专题或实用工具，不像漂亮展示页。每个区块都要承担不同信息任务。
+- 对时效性或事实类主题，必须显示资料更新时间或来源提示；资料不足时明确标注不确定性。
+
+4. 代码仍要克制
+- 保持 4-6 个高质量区块，复用 CSS/JS，避免为了显得复杂而堆无意义 DOM。
+- 移动端必须可用，复合交互在小屏也不能溢出。`;
 }
 
 function buildFastSystemPrompt(today, selectedStyle, visualAssetsRequired = false) {
@@ -705,12 +719,14 @@ Research fallback:
 - Generate a complete but compact page with exactly 4 substantial sections.
 - Keep CSS and JS short and reusable.
 - Prefer concise inline SVG/CSS visuals over large decorative DOM.
+- Keep one meaningful compound interaction and a clear information structure: summary, key evidence/data, comparison or risk, and action/source section.
 - Finish the file completely through </html>.`;
 }
 
 function buildQualityReviewPrompt() {
   return `你是 HTML 质量审查器。只返回严格 JSON，不要 Markdown。
-检查维度：完整 HTML、移动端适配、真实交互、资料来源/更新时间、结构是否单调、是否有假按钮/假筛选、脚本语法风险、思考模式是否包含主题封面图和至少 3 个内容相关缩略图。
+检查维度：完整 HTML、移动端适配、真实交互、资料来源/更新时间、结构是否单调、是否有假按钮/假筛选、脚本语法风险。
+思考模式额外检查：是否有完整主题视觉系统（首屏主视觉、图标/纹理/缩略图风格一致）、至少 3 个内容相关缩略图/插画、至少 1 个真实复合交互模块（对比器/计算器/筛选排序/时间线/评分器等）、是否包含摘要/关键结论/证据或数据/风险限制/行动建议/来源更新时间等高信息密度结构。
 格式：{"ok":true,"issues":[],"fixInstruction":""}
 如果有明显问题，ok=false，issues 写短句，fixInstruction 写给局部补丁编辑器的一句话修复要求。只报告真正影响质量或可用性的问题。`;
 }

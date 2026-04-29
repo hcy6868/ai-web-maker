@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5">
+    <title>2026 AI 工具精选 · 智能推荐</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        :root {
+            --bg: #0b0f1a;
+            --card: #111927;
+            --card2: #151f33;
+            --accent: #00d4ff;
+            --accent2: #7b61ff;
+            --text: #e2e9f8;
+            --text2: #8b9bbf;
+            --radius: 14px;
+            --shadow: 0 8px 32px rgba(0, 0, 0, .55);
+            --font: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        html {
+            font-size: 15px;
+            scroll-behavior: smooth;
+        }
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+        ::selection {
+            background: var(--accent);
+            color: #0b0f1a;
+        }
+
+        /* layout */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+        .section {
+            padding: 60px 0;
+            border-bottom: 1px solid rgba(0, 212, 255, .06);
+        }
+        .section:last-child {
+            border-bottom: none;
+        }
+
+        /* typography */
+        .tag {
+            display: inline-block;
+            background: rgba(0, 212, 255, .12);
+            color: var(--accent);
+            font-size: .7rem;
+            font-weight: 600;
+            letter-spacing: .05em;
+            padding: 2px 12px;
+            border-radius: 20px;
+            text-transform: uppercase;
+        }
+        .h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+            letter-spacing: -.01em;
+        }
+        .h2 .hl {
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .sub {
+            color: var(--text2);
+            font-size: .92rem;
+            margin-bottom: 28px;
+        }
+
+        /* ---- HERO ---- */
+        .hero {
+            padding: 40px 0 50px;
+            position: relative;
+            overflow: hidden;
+            min-height: 70vh;
+            display: flex;
+            align-items: center;
+        }
+        .hero-bg {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            opacity: .35;
+            pointer-events: none;
+        }
+        .hero-bg svg {
+            width: 100%;
+            height: 100%;
+        }
+        .hero .container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+        }
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            align-items: center;
+        }
+        .hero-left {
+            max-width: 560px;
+        }
+        .hero-left .tag {
+            margin-bottom: 16px;
+        }
+        .hero-left h1 {
+            font-size: 2.8rem;
+            font-weight: 800;
+            line-height: 1.2;
+            letter-spacing: -.02em;
+            margin-bottom: 16px;
+        }
+        .hero-left h1 span {
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .hero-left p {
+            font-size: 1.05rem;
+            color: var(--text2);
+            max-width: 480px;
+            margin-bottom: 24px;
+        }
+        .hero-stats {
+            display: flex;
+            gap: 28px;
+            flex-wrap: wrap;
+        }
+        .hero-stat {
+            text-align: left;
+        }
+        .hero-stat .num {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--accent);
+            line-height: 1.2;
+        }
+        .hero-stat .label {
+            font-size: .78rem;
+            color: var(--text2);
+            letter-spacing: .02em;
+        }
+        .hero-visual {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .hero-visual svg {
+            width: 100%;
+            max-width: 400px;
+            height: auto;
+            filter: drop-shadow(0 0 60px rgba(0, 212, 255, .08));
+        }
+
+        /* ---- DASHBOARD ---- */
+        .dash-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+        .dash-card {
+            background: var(--card);
+            border-radius: var(--radius);
+            padding: 20px 18px;
+            border: 1px solid rgba(0, 212, 255, .06);
+            transition: .25s;
+        }
+        .dash-card:hover {
+            border-color: rgba(0, 212, 255, .2);
+            transform: translateY(-2px);
+        }
+        .dash-card .d-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: rgba(0, 212, 255, .08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+        .dash-card .d-icon svg {
+            width: 20px;
+            height: 20px;
+            stroke: var(--accent);
+            fill: none;
+            stroke-width: 2;
+        }
+        .dash-card .d-num {
+            font-size: 1.7rem;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        .dash-card .d-label {
+            font-size: .8rem;
+            color: var(--text2);
+        }
+
+        /* ---- TOOLS FILTER ---- */
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 6px;
+            margin-bottom: 28px;
+        }
+        .filter-btn {
+            background: transparent;
+            border: 1px solid rgba(0, 212, 255, .12);
+            color: var(--text2);
+            font-size: .78rem;
+            padding: 6px 16px;
+            border-radius: 24px;
+            cursor: pointer;
+            transition: .2s;
+            font-family: var(--font);
+        }
+        .filter-btn:hover {
+            border-color: var(--accent);
+            color: var(--text);
+        }
+        .filter-btn.active {
+            background: var(--accent);
+            color: #0b0f1a;
+            border-color: var(--accent);
+            font-weight: 600;
+        }
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+        }
+        .tool-card {
+            background: var(--card);
+            border-radius: var(--radius);
+            padding: 20px 18px 18px;
+            border: 1px solid rgba(0, 212, 255, .05);
+            transition: .25s;
+            cursor: pointer;
+            position: relative;
+        }
+        .tool-card:hover {
+            border-color: rgba(0, 212, 255, .18);
+            transform: translateY(-3px);
+            box-shadow: var(--shadow);
+        }
+        .tool-card .t-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+        .tool-card .t-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: rgba(0, 212, 255, .07);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .tool-card .t-icon svg {
+            width: 24px;
+            height: 24px;
+            stroke: var(--accent);
+            fill: none;
+            stroke-width: 1.8;
+        }
+        .tool-card .t-badges {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+        .tool-card .t-badge {
+            font-size: .6rem;
+            font-weight: 600;
+            padding: 1px 10px;
+            border-radius: 12px;
+            background: rgba(123, 97, 255, .15);
+            color: var(--accent2);
+            letter-spacing: .02em;
+        }
+        .tool-card .t-badge.green {
+            background: rgba(0, 212, 255, .12);
+            color: var(--accent);
+        }
+        .tool-card .t-name {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .tool-card .t-desc {
+            font-size: .82rem;
+            color: var(--text2);
+            margin-bottom: 12px;
+            line-height: 1.5;
+        }
+        .tool-card .t-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: .75rem;
+            color: var(--text2);
+        }
+        .tool-card .t-score {
+            font-weight: 600;
+            color: var(--accent);
+        }
+        .tool-card .t-cat {
+            background: rgba(255, 255, 255, .04);
+            padding: 1px 10px;
+            border-radius: 12px;
+            font-size: .65rem;
+        }
+        .tool-card .t-expand {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height .35s ease, padding .3s;
+            padding-top: 0;
+        }
+        .tool-card.expanded .t-expand {
+            max-height: 160px;
+            padding-top: 12px;
+        }
+        .tool-card .t-expand p {
+            font-size: .78rem;
+            color: var(--text2);
+            border-top: 1px solid rgba(255, 255, 255, .04);
+            padding-top: 10px;
+        }
+        .tool-card .t-expand small {
+            color: var(--text2);
+            opacity: .6;
+        }
+        .empty-state {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 50px 20px;
+            color: var(--text2);
+        }
+        .empty-state svg {
+            width: 48px;
+            height: 48px;
+            stroke: var(--text2);
+            opacity: .3;
+            margin-bottom: 12px;
+        }
+
+        /* ---- COMPARATOR ---- */
+        .comp-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px 24px;
+            margin-bottom: 20px;
+        }
+        .comp-select {
+            background: var(--card);
+            border: 1px solid rgba(0, 212, 255, .08);
+            border-radius: var(--radius);
+            padding: 12px 16px;
+            color: var(--text);
+            font-size: .9rem;
+            width: 100%;
+            font-family: var(--font);
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2300d4ff' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            cursor: pointer;
+        }
+        .comp-select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        .comp-select option {
+            background: #111927;
+            color: var(--text);
+        }
+        .comp-table-wrap {
+            overflow-x: auto;
+            border-radius: var(--radius);
+            background: var(--card);
+            border: 1px solid rgba(0, 212, 255, .05);
+        }
+        .comp-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .82rem;
+            min-width: 500px;
+        }
+        .comp-table th,
+        .comp-table td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, .04);
+        }
+        .comp-table th {
+            background: rgba(0, 212, 255, .04);
+            font-weight: 600;
+            color: var(--accent);
+            font-size: .75rem;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+        .comp-table td {
+            color: var(--text2);
+        }
+        .comp-table .highlight {
+            color: var(--text);
+            font-weight: 500;
+        }
+        .comp-empty {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text2);
+            font-size: .9rem;
+        }
+        .comp-empty svg {
+            width: 40px;
+            height: 40px;
+            stroke: var(--text2);
+            opacity: .25;
+            margin-bottom: 8px;
+        }
+
+        /* ---- TIMELINE ---- */
+        .tl {
+            position: relative;
+            padding-left: 30px;
+        }
+        .tl::before {
+            content: '';
+            position: absolute;
+            left: 8px;
+            top: 4px;
+            bottom: 4px;
+            width: 2px;
+            background: linear-gradient(to bottom, var(--accent), var(--accent2), transparent);
+            opacity: .35;
+        }
+        .tl-item {
+            position: relative;
+            margin-bottom: 28px;
+            padding-left: 20px;
+        }
+        .tl-item::before {
+            content: '';
+            position: absolute;
+            left: -24px;
+            top: 6px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent);
+            border: 2px solid var(--bg);
+            box-shadow: 0 0 0 3px rgba(0, 212, 255, .2);
+        }
+        .tl-item .tl-date {
+            font-size: .72rem;
+            font-weight: 600;
+            color: var(--accent);
+            letter-spacing: .03em;
+            margin-bottom: 2px;
+        }
+        .tl-item .tl-title {
+            font-size: .95rem;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+        .tl-item .tl-desc {
+            font-size: .8rem;
+            color: var(--text2);
+            max-width: 600px;
+        }
+
+        /* ---- OUTRO ---- */
+        .outro-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .outro-card {
+            background: var(--card);
+            border-radius: var(--radius);
+            padding: 24px 22px;
+            border: 1px solid rgba(0, 212, 255, .04);
+        }
+        .outro-card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .outro-card h4 svg {
+            width: 20px;
+            height: 20px;
+            stroke: var(--accent);
+            fill: none;
+            stroke-width: 2;
+        }
+        .outro-card p,
+        .outro-card li {
+            font-size: .82rem;
+            color: var(--text2);
+            line-height: 1.7;
+        }
+        .outro-card ul {
+            list-style: none;
+            padding: 0;
+        }
+        .outro-card li::before {
+            content: '›';
+            color: var(--accent);
+            font-weight: 700;
+            margin-right: 6px;
+        }
+        .outro-card .source-note {
+            font-size: .7rem;
+            color: var(--text2);
+            opacity: .55;
+            margin-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, .04);
+            padding-top: 10px;
+        }
+
+        /* ---- RESPONSIVE ---- */
+        @media (max-width: 960px) {
+            .hero-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            .hero-left h1 {
+                font-size: 2rem;
+            }
+            .hero-visual svg {
+                max-width: 280px;
+            }
+            .dash-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .tools-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .outro-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        @media (max-width: 600px) {
+            .hero {
+                min-height: auto;
+                padding: 30px 0 40px;
+            }
+            .hero-left h1 {
+                font-size: 1.6rem;
+            }
+            .hero-stats {
+                gap: 16px;
+            }
+            .hero-stat .num {
+                font-size: 1.4rem;
+            }
+            .dash-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+            .dash-card {
+                padding: 14px;
+            }
+            .dash-card .d-num {
+                font-size: 1.3rem;
+            }
+            .tools-grid {
+                grid-template-columns: 1fr;
+                gap: 14px;
+            }
+            .comp-grid {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            .section {
+                padding: 36px 0;
+            }
+            .h2 {
+                font-size: 1.3rem;
+            }
+            .filter-bar {
+                gap: 4px;
+            }
+            .filter-btn {
+                font-size: .7rem;
+                padding: 4px 12px;
+            }
+            .tl {
+                padding-left: 24px;
+            }
+            .container {
+                padding: 0 14px;
+            }
+        }
+
+        /* utilities */
+        .mt-1 {
+            margin-top: 8px;
+        }
+        .mb-1 {
+            margin-bottom: 8px;
+        }
+        .text-center {
+            text-align: center;
+        }
+        .flex-center {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .gap-2 {
+            gap: 8px;
+        }
+
+        /* scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--accent);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== HERO ===== -->
+    <section class="hero">
+        <div class="hero-bg">
+            <svg viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
+                        <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#00d4ff" stroke-width=".4" opacity=".15"/>
+                    </pattern>
+                    <radialGradient id="glow" cx="50%" cy="40%" r="50%">
+                        <stop offset="0%" stop-color="#00d4ff" stop-opacity=".08"/>
+                        <stop offset="100%" stop-color="#0b0f1a" stop-opacity="0"/>
+                    </radialGradient>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#grid)"/>
+                <circle cx="600" cy="300" r="300" fill="url(#glow)"/>
+            </svg>
+        </div>
+        <div class="container">
+            <div class="hero-grid">
+                <div class="hero-left">
+                    <span class="tag">✦ 2026 · 04 · 29 更新</span>
+                    <h1><span>AI 工具</span> 精选推荐</h1>
+                    <p>从开源终端到企业级代理，从多模态模型到创意生成——筛选当下最值得关注的 AI 工具，助你效率起飞。</p>
+                    <div class="hero-stats">
+                        <div class="hero-stat"><span class="num">6</span><div class="label">精选工具</div></div>
+                        <div class="hero-stat"><span class="num">6</span><div class="label">覆盖类别</div></div>
+                        <div class="hero-stat"><span class="num">33%</span><div class="label">开源项目</div></div>
+                        <div class="hero-stat"><span class="num">2026</span><div class="label">最新趋势</div></div>
+                    </div>
+                </div>
+                <div class="hero-visual">
+                    <svg viewBox="0 0 400 320" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#00d4ff" stop-opacity=".6"/>
+                                <stop offset="100%" stop-color="#7b61ff" stop-opacity=".3"/>
+                            </linearGradient>
+                            <linearGradient id="g2" x1="0%" y1="100%" x2="100%" y2="0%">
+                                <stop offset="0%" stop-color="#7b61ff" stop-opacity=".5"/>
+                                <stop offset="100%" stop-color="#00d4ff" stop-opacity=".2"/>
+                            </linearGradient>
+                        </defs>
+                        <!-- neural nodes -->
+                        <circle cx="80" cy="80" r="12" fill="none" stroke="#00d4ff" stroke-width="1.8" opacity=".7"/>
+                        <circle cx="80" cy="80" r="4" fill="#00d4ff" opacity=".6"/>
+                        <circle cx="200" cy="50" r="14" fill="none" stroke="#7b61ff" stroke-width="1.8" opacity=".7"/>
+                        <circle cx="200" cy="50" r="5" fill="#7b61ff" opacity=".5"/>
+                        <circle cx="320" cy="90" r="10" fill="none" stroke="#00d4ff" stroke-width="1.8" opacity=".6"/>
+                        <circle cx="320" cy="90" r="3.5" fill="#00d4ff" opacity=".5"/>
+                        <circle cx="140" cy="170" r="11" fill="none" stroke="#7b61ff" stroke-width="1.8" opacity=".6"/>
+                        <circle cx="140" cy="170" r="4" fill="#7b61ff" opacity=".4"/>
+                        <circle cx="270" cy="160" r="13" fill="none" stroke="#00d4ff" stroke-width="1.8" opacity=".65"/>
+                        <circle cx="270" cy="160" r="4.5" fill="#00d4ff" opacity=".5"/>
+                        <circle cx="90" cy="250" r="9" fill="none" stroke="#7b61ff" stroke-width="1.8" opacity=".5"/>
+                        <circle cx="90" cy="250" r="3" fill="#7b61ff" opacity=".4"/>
+                        <circle cx="320" cy="240" r="11" fill="none" stroke="#00d4ff" stroke-width="1.8" opacity=".55"/>
+                        <circle cx="320" cy="240" r="4" fill="#00d4ff" opacity=".4"/>
+                        <circle cx="200" cy="270" r="8" fill="none" stroke="#7b61ff" stroke-width="1.8" opacity=".5"/>
+                        <circle cx="200" cy="270" r="3" fill="#7b61ff" opacity=".35"/>
+                        <!-- connections -->
+                        <path d="M80 80 Q140 60 200 50" fill="none" stroke="url(#g1)" stroke-width="1.2" opacity=".4"/>
+                        <path d="M200 50 Q260 60 320 90" fill="none" stroke="url(#g1)" stroke-width="1.2" opacity=".35"/>
+                        <path d="M80 80 Q110 130 140 170" fill="none" stroke="url(#g2)" stroke-width="1.2" opacity=".35"/>
+                        <path d="M140 170 Q200 140 270 160" fill="none" stroke="url(#g1)" stroke-width="1.2" opacity=".4"/>
+                        <path d="M270 160 Q300 200 320 240" fill="none" stroke="url(#g2)" stroke-width="1.2" opacity=".3"/>
+                        <path d="M140 170 Q160 220 200 270" fill="none" stroke="url(#g2)" stroke-width="1.2" opacity=".3"/>
+                        <path d="M90 250 Q140 260 200 270" fill="none" stroke="url(#g1)" stroke-width="1.2" opacity=".25"/>
+                        <path d="M320 90 Q340 160 320 240" fill="none" stroke="url(#g2)" stroke-width="1.2" opacity=".25"/>
+                        <!-- chip outline -->
+                        <rect x="140" y="90" width="120" height="80" rx="12" fill="none" stroke="#00d4ff" stroke-width="1.2" opacity=".15" stroke-dasharray="4 4"/>
+                        <text x="200" y="138" text-anchor="middle" fill="#00d4ff" font-size="11" opacity=".3" font-weight="600">AI</text>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== DASHBOARD ===== -->
+    <section class="section">
+        <div class="container">
+            <div class="dash-grid">
+                <div class="dash-card">
+                    <div class="d-icon"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+                    <div class="d-num">6</div>
+                    <div class="d-label">精选工具 · 覆盖全场景</div>
+                </div>
+                <div class="dash-card">
+                    <div class="d-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg></div>
+                    <div class="d-num">6</div>
+                    <div class="d-label">工具类别 · 开发到创意</div>
+                </div>
+                <div class="dash-card">
+                    <div class="d-icon"><svg viewBox="0 0 24 24"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2z"/></svg></div>
+                    <div class="d-num">33%</div>
+                    <div class="d-label">开源项目 · 透明可扩展</div>
+                </div>
+                <div class="dash-card">
+                    <div class="d-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+                    <div class="d-num">2026</div>
+                    <div class="d-label">最新趋势 · 持续追踪</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== TOOLS ===== -->
+    <section class="section" id="tools">
+        <div class="container">
+            <div class="text-center mb-1">
+                <span class="tag">▸ 工具库</span>
+                <h2 class="h2"><span class="hl">按需筛选</span> · 推荐工具</h2>
+                <p class="sub">点击卡片查看详情，使用分类筛选快速定位</p>
+            </div>
+            <div class="filter-bar" id="filterBar">
+                <button class="filter-btn active" data-filter="all">全部</button>
+                <button class="filter-btn" data-filter="开发工具">开发工具</button>
+                <button class="filter-btn" data-filter="办公AI">办公AI</button>
+                <button class="filter-btn" data-filter="企业级">企业级</button>
+                <button class="filter-btn" data-filter="创意工具">创意工具</button>
+                <button class="filter-btn" data-filter="对话AI">对话AI</button>
+                <button class="filter-btn" data-filter="多模态">多模态</button>
+            </div>
+            <div class="tools-grid" id="toolsGrid"></div>
+        </div>
+    </section>
+
+    <!-- ===== COMPARATOR ===== -->
+    <section class="section">
+        <div class="container">
+            <div class="text-center mb-1">
+                <span class="tag">⇄ 对比</span>
+                <h2 class="h2"><span class="hl">智能对比器</span> · 二选一</h2>
+                <p class="sub">选择两个工具，并排对比核心维度，辅助决策</p>
+            </div>
+            <div class="comp-grid">
+                <select class="comp-select" id="compA"><option value="">— 选择第一个工具 —</option></select>
+                <select class="comp-select" id="compB"><option value="">— 选择第二个工具 —</option></select>
+            </div>
+            <div id="compResult">
+                <div class="comp-empty">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                    <div>请在上方选择两个工具进行对比</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== TIMELINE ===== -->
+    <section class="section">
+        <div class="container">
+            <div class="text-center mb-1">
+                <span class="tag">◈ 时间线</span>
+                <h2 class="h2"><span class="hl">AI 工具</span> 关键趋势</h2>
+                <p class="sub">基于近期事件与行业变化整理</p>
+            </div>
+            <div class="tl" style="max-width:700px;margin:0 auto;">
+                <div class="tl-item">
+                    <div class="tl-date">2026 年 1 月</div>
+                    <div class="tl-title">AI 工具爆发 · 多模态成为主流</div>
+                    <div class="tl-desc">Gemini 等多模态模型引领潮流，AI 工具从单一对话向图像、代码、音频全面扩展。</div>
+                </div>
+                <div class="tl-item">
+                    <div class="tl-date">2026 年 3 月</div>
+                    <div class="tl-title">开源 AI 助手项目持续升温</div>
+                    <div class="tl-desc">OpenClaw 等开源项目在 GitHub 上快速增长，推动 AI 民主化，但硬件门槛仍是挑战。</div>
+                </div>
+                <div class="tl-item">
+                    <div class="tl-date">2026 年 4 月</div>
+                    <div class="tl-title">Warp 终端开源 · 谷歌推 AI 代理</div>
+                    <div class="tl-desc">Warp 宣布开源现代化终端，强化协作；谷歌发布 AI Agent 构建工具，企业自动化加速。</div>
+                </div>
+                <div class="tl-item">
+                    <div class="tl-date">2026 年 4 月 · 新趋势</div>
+                    <div class="tl-title">flipbook.page 爆火 & 个人博客复兴</div>
+                    <div class="tl-desc">AI 创意工具 flipbook.page 排队爆满；同时年轻人「数字反叛」，个人独立站与结构化博客回归。</div>
+                </div>
+                <div class="tl-item" style="margin-bottom:0;">
+                    <div class="tl-date">持续演进</div>
+                    <div class="tl-title">Agent · Workflow · MCP 概念普及</div>
+                    <div class="tl-desc">AI 从单一工具走向智能体协作与标准化协议，2026 年成为 Agent 落地元年。</div>
+                </div>
+            </div>
+            <p style="text-align:center;font-size:.7rem;color:var(--text2);opacity:.4;margin-top:24px;">基于公开资料整理，部分趋势为综合判断</p>
+        </div>
+    </section>
+
+    <!-- ===== OUTRO ===== -->
+    <section class="section" style="border-bottom:none;">
+        <div class="container">
+            <div class="text-center mb-1">
+                <span class="tag">✓ 结论</span>
+                <h2 class="h2"><span class="hl">选型建议</span> · 与来源</h2>
+                <p class="sub">根据场景快速匹配，所有数据均标注来源</p>
+            </div>
+            <div class="outro-grid">
+                <div class="outro-card">
+                    <h4><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>按场景推荐</h4>
+                    <ul>
+                        <li><strong>开发者</strong> → Warp 终端（开源 · 协作能力强）</li>
+                        <li><strong>办公写作</strong> → DeepSeek（免费 · 全能辅助）</li>
+                        <li><strong>企业自动化</strong> → Google AI Agents（专业 · 可定制）</li>
+                        <li><strong>创意灵感</strong> → flipbook.page（新奇 · 排队体验）</li>
+                        <li><strong>日常对话</strong> → ChatGPT（成熟 · 生态丰富）</li>
+                        <li><strong>多模态探索</strong> → Gemini（免费 · 谷歌生态）</li>
+                    </ul>
+                    <div class="source-note">综合评分基于功能、热度、开源情况与资料评估，仅供参考。</div>
+                </div>
+                <div class="outro-card">
+                    <h4><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>数据来源与说明</h4>
+                    <p>本页面工具信息与趋势基于以下公开资料（截至 2026-04-29）：</p>
+                    <ul style="margin-top:8px;">
+                        <li>Warp 终端开源 — 稀土掘金 (2026.04.29)</li>
+                        <li>DeepSeek 办公能力 — 掘金 (2026.04.29)</li>
+                        <li>Google AI Agents — 经济日报/彭博 (2026.04)</li>
+                        <li>flipbook.page — 电子工程专辑 (2026.04)</li>
+                        <li>AI 工具年度推荐 — 53AI (2026.01)</li>
+                        <li>个人博客复兴 — 博客园 (2026.04)</li>
+                    </ul>
+                    <div class="source-note">部分信息为多源综合整理，若资料不足已在页面中标注。</div>
+                </div>
+            </div>
+            <p style="text-align:center;font-size:.7rem;color:var(--text2);opacity:.35;margin-top:28px;">© 2026 AI 工具精选 · 内容仅供参考，使用前请核实最新信息</p>
+        </div>
+    </section>
+
+    <script>
+        (function() {
+            // ----- DATA -----
+            const tools = [{
+                id: 'warp',
+                name: 'Warp 终端',
+                cat: '开发工具',
+                price: '免费',
+                openSource: '是',
+                score: 92,
+                desc: '现代化终端工具，支持协作与工作流，近日宣布开源，适合日常命令行开发。',
+                detail: '开源后社区活跃度飙升，支持智能补全、团队分享命令，大幅提升终端效率。',
+                audience: '开发者、命令行用户',
+                strength: '协作 · 现代化 UI · 开源',
+                source: '资料1'
+            }, {
+                id: 'deepseek',
+                name: 'DeepSeek',
+                cat: '办公AI',
+                price: '免费',
+                openSource: '部分开源',
+                score: 88,
+                desc: '通用 AI 助手，擅长写作、推理、代码辅助与方案拆解，国内热度极高。',
+                detail: '适用于写工作总结、优化邮件、生成方案框架、分析复杂问题等办公场景。',
+                audience: '办公人群、学习者',
+                strength: '全能 · 免费 · 中文友好',
+                source: '资料7'
+            }, {
+                id: 'google-ai',
+                name: 'Google AI Agents',
+                cat: '企业级',
+                price: '付费',
+                openSource: '否',
+                score: 85,
+                desc: '企业级 AI 代理工具，帮助企业实现任务自动化，支持 Workflow 与 Agent 构建。',
+                detail: '谷歌最新推出的 Agent 构建套件，与 OpenAI / Anthropic 竞争企业自动化市场。',
+                audience: '企业、开发者',
+                strength: '自动化 · 企业级 · 谷歌生态',
+                source: '资料4'
+            }, {
+                id: 'flipbook',
+                name: 'flipbook.page',
+                cat: '创意工具',
+                price: '免费（排队）',
+                openSource: '否',
+                score: 78,
+                desc: 'AI 创意生成平台，输入一个你想看的主题即可生成独特内容，近期爆火。',
+                detail: '目前需排队体验，适合尝鲜与创意探索，被认为是 AI 眼镜等内容形态的预演。',
+                audience: '创意工作者',
+                strength: '新奇 · 低门槛 · 创意无限',
+                source: '资料5'
+            }, {
+                id: 'chatgpt',
+                name: 'ChatGPT',
+                cat: '对话AI',
+                price: '免费 / 付费',
+                openSource: '否',
+                score: 90,
+                desc: '通用对话 AI，支持多种任务，生态丰富，是 AI 助手领域的标杆产品。',
+                detail: '覆盖写作、编程、分析、翻译等场景，Plus 版提供更强模型与插件生态。',
+                audience: '所有人',
+                strength: '成熟 · 全能 · 生态完善',
+                source: '资料2'
+            }, {
+                id: 'gemini',
+                name: 'Gemini',
+                cat: '多模态',
+                price: '免费',
+                openSource: '否',
+                score: 87,
+                desc: '谷歌多模态 AI，支持文本、图像、代码理解，原生集成谷歌生态。',
+                detail: '多模态能力强，可分析图片、文档、代码，与 Google Workspace 深度整合。',
+                audience: '所有人、开发者',
+                strength: '多模态 · 免费 · 谷歌整合',
+                source: '资料2'
+            }];
+
+            // ----- RENDER TOOLS -----
+            const grid = document.getElementById('toolsGrid');
+
+            function renderTools(filter) {
+                const filtered = filter === 'all' ? tools : tools.filter(t => t.cat === filter);
+                if (filtered.length === 0) {
+                    grid.innerHTML = `<div class="empty-state">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <div>暂无匹配工具，试试其他分类</div>
+              </div>`;
+                    return;
+                }
+                let html = '';
+                filtered.forEach(t => {
+                    const iconMap = {
+                        '开发工具': '<svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+                        '办公AI': '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+                        '企业级': '<svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+                        '创意工具': '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+                        '对话AI': '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+                        '多模态': '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>'
+                    };
+                    const icon = iconMap[t.cat] || iconMap['对话AI'];
+                    const badgeClass = t.openSource === '是' || t.openSource === '部分开源' ? 'green' : '';
+                    html += `<div class="tool-card" data-cat="${t.cat}" data-id="${t.id}">
+                <div class="t-head">
+                  <div class="t-icon">${icon}</div>
+                  <div class="t-badges">
+                    <span class="t-badge ${badgeClass}">${t.openSource === '是' ? '开源' : t.openSource}</span>
+                    <span class="t-badge">${t.price}</span>
+                  </div>
+                </div>
+                <div class="t-name">${t.name}</div>
+                <div class="t-desc">${t.desc}</div>
+                <div class="t-footer">
+                  <span class="t-cat">${t.cat}</span>
+                  <span class="t-score">★ ${t.score}</span>
+                </div>
+                <div class="t-expand">
+                  <p>${t.detail} <br><small>适合人群：${t.audience} · 来源：${t.source}</small></p>
+                </div>
+              </div>`;
+                });
+                grid.innerHTML = html;
+                // attach click expand
+                document.querySelectorAll('.tool-card').forEach(el => {
+                    el.addEventListener('click', function(e) {
+                        // 如果点击的是badge或footer内，不展开
+                        if (e.target.closest('.t-badges') || e.target.closest('.t-footer')) return;
+                        this.classList.toggle('expanded');
+                    });
+                });
+            }
+
+            // ----- FILTER -----
+            const filterBtns = document.querySelectorAll('.filter-btn');
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    filterBtns.forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    renderTools(this.dataset.filter);
+                    updateCompOptions();
+                });
+            });
+            renderTools('all');
+
+            // ----- COMPARATOR -----
+            const compA = document.getElementById('compA');
+            const compB = document.getElementById('compB');
+            const compResult = document.getElementById('compResult');
+
+            function updateCompOptions() {
+                const visible = document.querySelectorAll('.tool-card');
+                const visibleIds = Array.from(visible).map(el => el.dataset.id);
+                const available = tools.filter(t => visibleIds.includes(t.id));
+                [compA, compB].forEach(sel => {
+                    const current = sel.value;
+                    sel.innerHTML = '<option value="">— 选择工具 —</option>';
+                    available.forEach(t => {
+                        const opt = document.createElement('option');
+                        opt.value = t.id;
+                        opt.textContent = t.name + ' · ' + t.cat;
+                        if (t.id === current) opt.selected = true;
+                        sel.appendChild(opt);
+                    });
+                });
+                updateCompare();
+            }
+
+            function updateCompare() {
+                const idA = compA.value,
+                    idB = compB.value;
+                if (!idA || !idB) {
+                    compResult.innerHTML = `<div class="comp-empty">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                <div>${!idA && !idB ? '请在上方选择两个工具进行对比' : '请选择另一个工具'}</div>
+              </div>`;
+                    return;
+                }
+                const ta = tools.find(t => t.id === idA);
+                const tb = tools.find(t => t.id === idB);
+                if (!ta || !tb) return;
+                const rows = [
+                    { label: '类别', a: ta.cat, b: tb.cat },
+                    { label: '价格', a: ta.price, b: tb.price },
+                    { label: '开源状态', a: ta.openSource, b: tb.openSource },
+                    { label: '核心优势', a: ta.strength, b: tb.strength },
+                    { label: '适合人群', a: ta.audience, b: tb.audience },
+                    { label: '综合评分', a: '★ ' + ta.score, b: '★ ' + tb.score }
+                ];
+                let tableHtml = `<div class="comp-table-wrap"><table class="comp-table">
+              <thead><tr><th>维度</th><th>${ta.name}</th><th>${tb.name}</th></tr></thead><tbody>`;
+                rows.forEach(r => {
+                    const highlight = r.a === r.b ? 'highlight' : '';
+                    tableHtml +=
+                        `<tr><td>${r.label}</td><td class="${r.a === r.b ? 'highlight' : ''}">${r.a}</td><td class="${r.b === r.a ? 'highlight' : ''}">${r.b}</td></tr>`;
+                });
+                tableHtml += `</tbody></table></div>
+              <p style="font-size:.7rem;color:var(--text2);opacity:.4;margin-top:10px;text-align:center;">来源：基于公开资料整理 · 评分仅供参考</p>`;
+                compResult.innerHTML = tableHtml;
+            }
+
+            compA.addEventListener('change', updateCompare);
+            compB.addEventListener('change', updateCompare);
+            // init options
+            setTimeout(updateCompOptions, 50);
+
+            // also update when filter changes
+            const origRender = renderTools;
+            renderTools = function(filter) {
+                origRender(filter);
+                updateCompOptions();
+            };
+            // re-bind filter buttons
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.removeEventListener('click', () => {});
+            });
+            // re-attach filter
+            document.getElementById('filterBar').addEventListener('click', function(e) {
+                if (e.target.classList.contains('filter-btn')) {
+                    const btn = e.target;
+                    filterBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderTools(btn.dataset.filter);
+                }
+            });
+
+        })();
+    </script>
+</body>
+</html>
