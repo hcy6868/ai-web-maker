@@ -10,14 +10,18 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const OUTPUT_DIR = path.join(__dirname, "outputs");
 
-const SEARCH_RESULT_LIMIT = 5;
-const SEARCH_MERGED_LIMIT = 12;
+const SEARCH_RESULT_LIMIT = 4;
+const SEARCH_MERGED_LIMIT = 8;
 const SEARCH_TIMEOUT_MS = 8000;
 const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
 const JOB_TTL_MS = 30 * 60 * 1000;
 const SEARCH_TIERS = ["week", "year", "fiveYears"];
-const MAX_OUTPUT_TOKENS = Number(process.env.MAX_OUTPUT_TOKENS || 8192);
-const PATCH_OUTPUT_TOKENS = Number(process.env.PATCH_OUTPUT_TOKENS || 4096);
+const MAX_OUTPUT_TOKENS = Number(process.env.MAX_OUTPUT_TOKENS || 16384);
+const PATCH_OUTPUT_TOKENS = Number(process.env.PATCH_OUTPUT_TOKENS || 8192);
+const RESEARCH_OUTPUT_TOKENS = Number(process.env.RESEARCH_OUTPUT_TOKENS || 20000);
+const RESEARCH_PATCH_TOKENS = Number(process.env.RESEARCH_PATCH_TOKENS || 10000);
+const CONTINUATION_ATTEMPTS = Number(process.env.CONTINUATION_ATTEMPTS || 4);
+const SEARCH_SNIPPET_LIMIT = Number(process.env.SEARCH_SNIPPET_LIMIT || 180);
 
 const searchCache = new Map();
 const inFlightSearches = new Map();
@@ -25,8 +29,8 @@ const generateJobs = new Map();
 
 const MODEL_OPTIONS = {
   "deepseek-chat": { label: "快速模式", temperature: 0.8 },
-  "deepseek-reasoner": { label: "思考模式" },
-  "deepseek-v4-pro": { label: "研究模式" }
+  "deepseek-reasoner": { label: "思考模式", temperature: 0.45, visualAssets: true },
+  "deepseek-v4-pro": { label: "研究模式", temperature: 0.35, research: true }
 };
 
 const FRESHNESS_OPTIONS = {
@@ -69,22 +73,9 @@ const STYLE_OPTIONS = {
   }
 };
 
-const INTERACTION_OPTIONS = {
-  standard: {
-    label: "标准交互",
-    prompt:
-      "加入适量实用交互：标签切换、展开折叠、筛选、排序、复制、简单表单反馈等。交互数量适中，优先保证稳定可用。"
-  },
-  playground: {
-    label: "强交互",
-    prompt:
-      "把页面做得更像可操作工具：包含更丰富的筛选、弹窗、对比切换、收藏/高亮、复制按钮、展开详情，并至少包含一个核心互动工具，例如计算器、推荐器、轮盘、抽取器、预算筛选、对比面板、问答向导或配置生成器。每个交互都必须真实可用并提供清晰反馈。"
-  },
-  light: {
-    label: "轻量交互",
-    prompt:
-      "只保留轻量但有用的交互：展开/收起、标签切换、复制、简单筛选或按钮反馈。避免复杂脚本，优先加载快、稳定和清爽。"
-  }
+const DEFAULT_INTERACTION = {
+  prompt:
+    "加入适量实用交互：标签切换、展开折叠、筛选、排序、复制、简单表单反馈等。交互数量适中，优先保证稳定可用。"
 };
 
 const STAGE_LABELS = {
@@ -121,7 +112,14 @@ function setStage(job, stage) {
 }
 
 function cleanHtml(text = "") {
-  return text.replace(/```html/gi, "").replace(/```/g, "").trim();
+  const stripped = text.replace(/```html/gi, "").replace(/```/g, "").trim();
+  const start = stripped.search(/<!doctype html|<html[\s>]/i);
+  const endMatch = stripped.match(/<\/html>/gi);
+  if (start !== -1 && endMatch && endMatch.length) {
+    const lastEnd = stripped.toLowerCase().lastIndexOf("</html>") + "</html>".length;
+    return stripped.slice(start, lastEnd).trim();
+  }
+  return stripped;
 }
 
 function cleanJson(text = "") {
@@ -129,6 +127,42 @@ function cleanJson(text = "") {
     .replace(/```json/gi, "")
     .replace(/```/g, "")
     .trim();
+}
+
+function hasCompleteHtml(text = "") {
+  return /<\/html>\s*$/i.test(cleanHtml(text));
+}
+
+async function createCompletionWithContinuation(payload, options = {}) {
+  const mode = options.mode || "text";
+  const messages = payload.messages.slice();
+  let content = "";
+  let lastCompletion = null;
+
+  for (let attempt = 0; attempt <= CONTINUATION_ATTEMPTS; attempt++) {
+    const completion = await client.chat.completions.create({ ...payload, messages });
+    lastCompletion = completion;
+    const choice = completion.choices[0] || {};
+    const chunk = choice.message?.content || "";
+    content += chunk;
+
+    if (mode !== "html" || hasCompleteHtml(content)) {
+      return { content, completion };
+    }
+
+    messages.length = 0;
+    messages.push(
+      ...payload.messages,
+      { role: "assistant", content },
+      {
+        role: "user",
+        content:
+          "你的 HTML 输出被截断了。请从上一次停止的位置继续输出剩余内容，只输出续写内容，不要重复已经输出的内容，直到完整的 </html> 结束。"
+      }
+    );
+  }
+
+  return { content, completion: lastCompletion };
 }
 
 function parsePatchResponse(text) {
@@ -205,6 +239,15 @@ function assertInteractiveHtml(html) {
   if (hasInteractiveElement && !hasScript) {
     throw new Error("生成结果包含交互控件，但缺少脚本逻辑。请重新生成或减少交互要求。");
   }
+}
+
+async function saveOutputHtml(html) {
+  const cleaned = cleanHtml(html);
+  assertInteractiveHtml(cleaned);
+  const filename = `page_${Date.now()}.html`;
+  const filepath = path.join(OUTPUT_DIR, filename);
+  await fs.promises.writeFile(filepath, cleaned, "utf-8");
+  return { filename, url: `/outputs/${filename}`, html: cleaned };
 }
 
 function getFreshnessOption(value) {
@@ -400,17 +443,22 @@ async function searchWebLayered(query) {
   return { results, errors };
 }
 
+function truncateText(text = "", limit = SEARCH_SNIPPET_LIMIT) {
+  const compact = String(text).replace(/\s+/g, " ").trim();
+  return compact.length > limit ? `${compact.slice(0, limit)}...` : compact;
+}
+
 function buildSearchContext(results) {
   if (!results.length) return "未搜索到可用资料。";
   return results
+    .slice(0, SEARCH_MERGED_LIMIT)
     .map((item) =>
       [
-        `资料 ${item.index}`,
-        item.freshnessLabel ? `搜索范围：${item.freshnessLabel}` : "",
-        `标题：${item.title}`,
+        `资料 ${item.index}${item.freshnessLabel ? `（${item.freshnessLabel}）` : ""}`,
+        `标题：${truncateText(item.title, 80)}`,
         item.url ? `链接：${item.url}` : "",
-        item.publishedDate ? `搜索结果日期：${item.publishedDate}` : "",
-        item.description ? `摘要：${item.description}` : ""
+        item.publishedDate ? `日期：${item.publishedDate}` : "",
+        item.description ? `摘要：${truncateText(item.description)}` : ""
       ]
         .filter(Boolean)
         .join("\n")
@@ -418,23 +466,17 @@ function buildSearchContext(results) {
     .join("\n\n");
 }
 
-function normalizeInteractionOption(value) {
-  if (value === "rich") return "playground";
-  return INTERACTION_OPTIONS[value] ? value : "standard";
-}
-
 function validateGenerateInput(body) {
   const userPrompt = body.prompt;
   const selectedModel = body.model || "deepseek-chat";
   const selectedStyle = body.style || "auto";
-  const selectedInteraction = normalizeInteractionOption(body.interaction || "standard");
+  const modelOption = MODEL_OPTIONS[selectedModel];
 
-  if (!MODEL_OPTIONS[selectedModel]) throw new Error("不支持这个模型。");
+  if (!modelOption) throw new Error("不支持这个模型。");
   if (!STYLE_OPTIONS[selectedStyle]) throw new Error("不支持这个页面风格。");
-  if (!INTERACTION_OPTIONS[selectedInteraction]) throw new Error("不支持这个交互选项。");
   if (!userPrompt || !userPrompt.trim()) throw new Error("你还没输入需求。");
 
-  return { userPrompt, selectedModel, selectedStyle, selectedInteraction, useWebSearch: body.webSearch === true };
+  return { userPrompt, selectedModel, selectedStyle, useWebSearch: modelOption.research || body.webSearch === true };
 }
 
 function validateRefineInput(body) {
@@ -442,19 +484,17 @@ function validateRefineInput(body) {
   const currentHtml = body.html;
   const selectedModel = body.model || "deepseek-chat";
   const selectedStyle = body.style || "auto";
-  const selectedInteraction = normalizeInteractionOption(body.interaction || "standard");
 
   if (!MODEL_OPTIONS[selectedModel]) throw new Error("不支持这个模型。");
   if (!STYLE_OPTIONS[selectedStyle]) throw new Error("不支持这个页面风格。");
-  if (!INTERACTION_OPTIONS[selectedInteraction]) throw new Error("不支持这个交互选项。");
   if (!currentHtml || !currentHtml.trim()) throw new Error("还没有可修改的网页。");
   if (!instruction || !instruction.trim()) throw new Error("先输入你想怎么修改当前网页。");
   if (currentHtml.length > 220000) throw new Error("当前网页太大，无法继续修改。");
 
-  return { instruction: instruction.trim(), currentHtml, selectedModel, selectedStyle, selectedInteraction };
+  return { instruction: instruction.trim(), currentHtml, selectedModel, selectedStyle };
 }
 
-function buildSystemPrompt(today, selectedStyle, selectedInteraction = "standard") {
+function buildSystemPrompt(today, selectedStyle) {
   return `
 你是一个高级前端网页生成器。用户会描述想要的网站，你只输出完整 HTML 文件代码。
 
@@ -498,8 +538,8 @@ function buildSystemPrompt(today, selectedStyle, selectedInteraction = "standard
 页面风格要求：
 ${STYLE_OPTIONS[selectedStyle].prompt}
 
-交互选项要求：
-${INTERACTION_OPTIONS[selectedInteraction].prompt}
+交互质量要求：
+${DEFAULT_INTERACTION.prompt}
 
 创意差异化强约束：
 1. 背景禁止使用单一纯色或只有普通线性渐变；必须有主题化层次，例如柔和光斑、网格、纸张纹理、波浪分区、地图感底纹、装饰贴纸、数据扫描线或品牌色块。
@@ -510,9 +550,155 @@ ${INTERACTION_OPTIONS[selectedInteraction].prompt}
 `;
 }
 
+function buildVisualAssetRequirement() {
+  return `
+Thinking-mode visual asset hard requirement:
+- Must create theme-relevant visual assets inside the HTML, not just colored cards.
+- Include at least one prominent generated cover/hero image and at least 3 distinct thumbnails for key cards/items/sections.
+- Assets must be inline SVG, CSS illustration, CSS texture, icon-composed artwork, or lightweight HTML/CSS data thumbnail. Do not use external image URLs or libraries.
+- Thumbnails must be content-specific and visibly different from each other; no generic blank placeholders.
+- Keep assets compact and reusable so the page remains complete and fast.`;
+}
+
+function buildFastSystemPrompt(today, selectedStyle, visualAssetsRequired = false) {
+  return `
+你是高级前端网页生成器，只输出可直接打开的完整单文件 HTML，不要 Markdown、解释或代码块。
+
+硬性要求：
+- 当前日期：${today}；最新/今日/当前类内容必须以用户资料和联网资料为准，资料不足时在页面中说明。
+- HTML/CSS/JS 都写在一个文件里；不要外链图片或外部库；需要视觉素材时用内联 SVG、CSS 图形、图标化插画或轻量数据图。
+- 页面必须完整结束到 </html>，脚本标签闭合，所有按钮、筛选、tab、弹窗、复制、计算等交互都要真实可用。
+- 输出紧凑代码：少注释、少重复 class，CSS/JS 合并复用，避免生成臃肿长页面；优先 4-6 个高质量区块，不要堆 8 个以上大 section。
+
+质量标准：
+- 首屏要有定制构图，不要只有居中标题；主体要有清晰信息层级、移动端适配、可读字号和专业间距。
+- 至少使用 4 种内容结构，例如首屏、指标摘要、分栏洞察、对比/时间线、数据可视化、来源/结论。
+- 避免整页同质卡片；最多一个重复卡片区，其余区块用不同布局节奏。
+- 配色跟主题走，避免默认紫蓝渐变；背景要有主题化层次但保持轻量。
+- 交互适量实用：${DEFAULT_INTERACTION.prompt}
+
+风格偏好：
+${STYLE_OPTIONS[selectedStyle].prompt}
+
+${visualAssetsRequired ? buildVisualAssetRequirement() : ""}
+
+输出策略：
+- 先在内部规划，再直接输出 HTML。
+- 内容、视觉和交互都要完成，但代码保持克制；不要为了装饰生成大量无意义 DOM。
+`;
+}
+
+function buildResearchPlanPrompt(today, selectedStyle) {
+  return `
+你是网页研究策划。只输出紧凑 JSON，不要 Markdown。
+目标：先研究和规划，再交给前端生成器实现。
+当前日期：${today}
+风格偏好：${STYLE_OPTIONS[selectedStyle].label} - ${STYLE_OPTIONS[selectedStyle].prompt}
+JSON 字段：
+{
+  "pageType": "页面类型",
+  "positioning": "一句话定位",
+  "facts": ["关键事实/数据/来源线索，资料不足则标注"],
+  "structure": ["4-6 个页面区块，每项说明目的和内容"],
+  "visualDirection": "视觉构图、配色、素材方向",
+  "interactions": ["必要且真实可用的交互"],
+  "qualityRisks": ["容易出错的地方和规避方式"]
+}
+要求：优先事实准确和信息架构，不写 HTML，不铺陈废话。
+`;
+}
+
+function buildResearchSystemPrompt(today, selectedStyle) {
+  return `${buildFastSystemPrompt(today, selectedStyle)}
+
+研究模式额外要求：
+- 严格依据“研究方案”和联网资料组织内容，避免泛泛文案。
+- 页面要像完整专题/报告/工具，不像模板；关键结论、来源、更新时间必须清晰。
+- 优先事实准确、结构清楚、视觉克制高级；不要为了显得丰富而增加无意义区块。
+- 仍保持紧凑代码，推荐 4-6 个高质量区块。`;
+}
+
+function buildCompactResearchSystemPrompt(today, selectedStyle) {
+  return `${buildFastSystemPrompt(today, selectedStyle)}
+
+Research fallback:
+- Generate a complete but compact page with exactly 4 substantial sections.
+- Keep CSS and JS short and reusable.
+- Prefer concise inline SVG/CSS visuals over large decorative DOM.
+- Finish the file completely through </html>.`;
+}
+
+function buildQualityReviewPrompt() {
+  return `你是 HTML 质量审查器。只返回严格 JSON，不要 Markdown。
+检查维度：完整 HTML、移动端适配、真实交互、资料来源/更新时间、结构是否单调、是否有假按钮/假筛选、脚本语法风险、思考模式是否包含主题封面图和至少 3 个内容相关缩略图。
+格式：{"ok":true,"issues":[],"fixInstruction":""}
+如果有明显问题，ok=false，issues 写短句，fixInstruction 写给局部补丁编辑器的一句话修复要求。只报告真正影响质量或可用性的问题。`;
+}
+
+function parseLooseJson(text = "") {
+  const cleaned = cleanJson(text);
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1 || end <= start) return null;
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
+function buildCompletionPayload(model, messages, maxTokens) {
+  const modelOption = MODEL_OPTIONS[model] || {};
+  const payload = { model, messages, max_tokens: maxTokens };
+  if (modelOption.temperature !== undefined) payload.temperature = modelOption.temperature;
+  return payload;
+}
+
+async function createResearchPlan({ userPrompt, selectedModel, selectedStyle, searchContext, today }) {
+  const messages = [
+    { role: "system", content: buildResearchPlanPrompt(today, selectedStyle) },
+    {
+      role: "user",
+      content: `用户需求：${userPrompt}\n\n联网资料：\n${searchContext || "无可用联网资料"}`
+    }
+  ];
+  const completion = await createCompletionWithContinuation(
+    buildCompletionPayload(selectedModel, messages, Math.min(PATCH_OUTPUT_TOKENS, 8192))
+  );
+  return parseLooseJson(completion.content) || { rawPlan: completion.content };
+}
+
+async function reviewGeneratedHtml({ html, selectedModel, userPrompt, searchContext }) {
+  const messages = [
+    { role: "system", content: buildQualityReviewPrompt() },
+    {
+      role: "user",
+      content: `用户需求：${userPrompt}\n\n联网资料摘要：\n${searchContext || "无"}\n\nHTML：\n${html.slice(0, 120000)}`
+    }
+  ];
+  const completion = await createCompletionWithContinuation(
+    buildCompletionPayload(selectedModel, messages, Math.min(PATCH_OUTPUT_TOKENS, 8192))
+  );
+  return parseLooseJson(completion.content) || { ok: true, issues: [] };
+}
+
+async function autoRepairHtml({ html, instruction, selectedModel, selectedStyle }) {
+  if (!instruction) return html;
+  const patches = await createPatchForHtml({
+    instruction,
+    currentHtml: html,
+    selectedModel,
+    selectedStyle,
+    maxTokens: Math.min(PATCH_OUTPUT_TOKENS, 8192)
+  });
+  return applyHtmlPatches(html, patches);
+}
+
 async function generatePage(body, job = null) {
   setStage(job, "validating");
-  const { userPrompt, selectedModel, selectedStyle, selectedInteraction, useWebSearch } = validateGenerateInput(body);
+  const { userPrompt, selectedModel, selectedStyle, useWebSearch } = validateGenerateInput(body);
+  const modelOption = MODEL_OPTIONS[selectedModel] || {};
+  const today = new Date().toISOString().slice(0, 10);
   let searchResults = [];
   let searchContext = "";
   let searchError = "";
@@ -531,52 +717,104 @@ async function generatePage(body, job = null) {
   }
 
   setStage(job, "preparing");
-  const messages = [{ role: "system", content: buildSystemPrompt(new Date().toISOString().slice(0, 10), selectedStyle, selectedInteraction) }];
+  let researchPlan = null;
+  if (modelOption.research && hasCompleteHtml(html)) {
+    researchPlan = await createResearchPlan({ userPrompt, selectedModel, selectedStyle, searchContext, today });
+  }
+
+  const messages = [{ role: "system", content: modelOption.research ? buildResearchSystemPrompt(today, selectedStyle) : buildFastSystemPrompt(today, selectedStyle, modelOption.visualAssets === true) }];
 
   if (useWebSearch) {
     messages.push({
       role: "user",
-      content: `下面是刚刚联网搜索得到的资料。搜索策略：固定搜索三个时间层级，优先级依次为最近 7 天、最近一年、最近五年。请优先依据最近 7 天资料生成页面；如果一周内资料不足，再参考最近一年资料；如果一年内资料仍不足，再参考最近五年资料。不同时间层级的资料可能同时出现，请优先使用更新时间更新、来源更可靠、与用户需求更相关的资料。如果资料不足或搜索失败，请在页面里避免编造具体事实，并在页面中提示“资料可能不完整”。\n\n${searchContext}`
+      content: `联网资料如下。优先使用更新、更可靠、与需求更相关的资料；资料不足时不要编造，并在页面中提示资料可能不完整。\n\n${searchContext}`
+    });
+  }
+  if (researchPlan) {
+    messages.push({
+      role: "user",
+      content: `研究方案如下，请严格依据它生成页面，但不要把方案 JSON 原样显示出来：\n${JSON.stringify(researchPlan, null, 2)}`
     });
   }
   messages.push({ role: "user", content: userPrompt });
 
-  const completionPayload = { model: selectedModel, messages, max_tokens: MAX_OUTPUT_TOKENS };
-  if (MODEL_OPTIONS[selectedModel].temperature !== undefined) {
-    completionPayload.temperature = MODEL_OPTIONS[selectedModel].temperature;
-  }
+  const completionPayload = buildCompletionPayload(selectedModel, messages, modelOption.research ? RESEARCH_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS);
 
   setStage(job, "generating");
   console.log(`Generating page with model=${selectedModel}, style=${selectedStyle}, webSearch=${useWebSearch}, sources=${searchResults.length}`);
-  const completion = await client.chat.completions.create(completionPayload);
-
-  const html = cleanHtml(completion.choices[0].message.content);
-  assertInteractiveHtml(html);
-  const filename = `page_${Date.now()}.html`;
-  const filepath = path.join(OUTPUT_DIR, filename);
+  let completion = await createCompletionWithContinuation(completionPayload, { mode: "html" });
+  if (modelOption.research && !hasCompleteHtml(completion.content)) {
+    const compactMessages = messages.map((message, index) =>
+      index === 0 ? { role: "system", content: buildCompactResearchSystemPrompt(today, selectedStyle) } : message
+    );
+    compactMessages.push({
+      role: "user",
+      content: "上一版输出仍然过长。请重做一个更紧凑但质量完整的版本：正好 4 个主要区块，代码更短，必须完整输出到 </html>。"
+    });
+    completion = await createCompletionWithContinuation(
+      buildCompletionPayload(selectedModel, compactMessages, RESEARCH_OUTPUT_TOKENS),
+      { mode: "html" }
+    );
+  }
 
   setStage(job, "saving");
-  await fs.promises.writeFile(filepath, html, "utf-8");
+  let html = cleanHtml(completion.content);
+  if (modelOption.research && hasCompleteHtml(html)) {
+    const review = await reviewGeneratedHtml({ html, selectedModel, userPrompt, searchContext });
+    if (review && review.ok === false && review.fixInstruction) {
+      html = await autoRepairHtml({
+        html,
+        instruction: `根据质量审查修复页面：${review.fixInstruction}`,
+        selectedModel,
+        selectedStyle
+      });
+    }
+  }
+  const saved = await saveOutputHtml(html);
 
   return {
     success: true,
-    filename,
-    url: `/outputs/${filename}`,
-    html,
+    filename: saved.filename,
+    url: saved.url,
+    html: saved.html,
     modelUsed: selectedModel,
     modelLabel: MODEL_OPTIONS[selectedModel].label,
     styleUsed: selectedStyle,
     styleLabel: STYLE_OPTIONS[selectedStyle].label,
-    interactionUsed: selectedInteraction,
-    interactionLabel: INTERACTION_OPTIONS[selectedInteraction].label,
     searchResults,
     searchError
   };
 }
 
+async function createPatchForHtml({ instruction, currentHtml, selectedModel, selectedStyle, maxTokens = PATCH_OUTPUT_TOKENS }) {
+  const messages = [
+    {
+      role: "system",
+      content: `You are an HTML patch editor. Return strict JSON only, no Markdown or explanation.
+Format: {"patches":[{"find":"an exact continuous string from the current HTML","replace":"replacement string"}]}
+Rules: find must exist exactly and be long enough; change only relevant local parts; do not replace the whole body/style/script/html unless explicitly asked; preserve working JS; if DOM ids/classes change, include the matching JS selector patch; max 12 patches.`
+    },
+    {
+      role: "user",
+      content: `修改要求：${instruction}
+页面风格偏好：${STYLE_OPTIONS[selectedStyle].label}
+交互要求：${DEFAULT_INTERACTION.prompt}
+
+当前完整 HTML：
+${currentHtml}`
+    }
+  ];
+  const completionPayload = buildCompletionPayload(selectedModel, messages, maxTokens);
+  if (MODEL_OPTIONS[selectedModel]?.temperature !== undefined) {
+    completionPayload.temperature = Math.min(MODEL_OPTIONS[selectedModel].temperature, 0.2);
+  }
+  const completion = await createCompletionWithContinuation(completionPayload);
+  return parsePatchResponse(completion.content);
+}
+
 async function refinePage(body, job = null) {
   setStage(job, "validating");
-  const { instruction, currentHtml, selectedModel, selectedStyle, selectedInteraction } = validateRefineInput(body);
+  const { instruction, currentHtml, selectedModel, selectedStyle } = validateRefineInput(body);
 
   setStage(job, "preparing");
   const messages = [
@@ -603,42 +841,35 @@ JSON 格式：
       role: "user",
       content: `修改要求：${instruction}
 页面风格偏好：${STYLE_OPTIONS[selectedStyle].label}
-交互偏好：${INTERACTION_OPTIONS[selectedInteraction].label} - ${INTERACTION_OPTIONS[selectedInteraction].prompt}
+交互要求：${DEFAULT_INTERACTION.prompt}
 
 当前完整 HTML：
 ${currentHtml}`
     }
   ];
 
-  const completionPayload = { model: selectedModel, messages, max_tokens: PATCH_OUTPUT_TOKENS };
+  const completionPayload = { model: selectedModel, messages, max_tokens: MODEL_OPTIONS[selectedModel]?.research ? RESEARCH_PATCH_TOKENS : PATCH_OUTPUT_TOKENS };
   if (MODEL_OPTIONS[selectedModel].temperature !== undefined) {
     completionPayload.temperature = Math.min(MODEL_OPTIONS[selectedModel].temperature, 0.2);
   }
 
   setStage(job, "generating");
   console.log(`Patching page with model=${selectedModel}, style=${selectedStyle}`);
-  const completion = await client.chat.completions.create(completionPayload);
+  const completion = await createCompletionWithContinuation(completionPayload);
 
-  const patches = parsePatchResponse(completion.choices[0].message.content);
-  const html = applyHtmlPatches(currentHtml, patches);
-  assertInteractiveHtml(html);
-  const filename = `page_${Date.now()}.html`;
-  const filepath = path.join(OUTPUT_DIR, filename);
-
+  const patches = parsePatchResponse(completion.content);
   setStage(job, "saving");
-  await fs.promises.writeFile(filepath, html, "utf-8");
+  const saved = await saveOutputHtml(applyHtmlPatches(currentHtml, patches));
 
   return {
     success: true,
-    filename,
-    url: `/outputs/${filename}`,
-    html,
+    filename: saved.filename,
+    url: saved.url,
+    html: saved.html,
     modelUsed: selectedModel,
     modelLabel: MODEL_OPTIONS[selectedModel].label,
     styleUsed: selectedStyle,
     styleLabel: STYLE_OPTIONS[selectedStyle].label,
-    interactionUsed: selectedInteraction,
-    interactionLabel: INTERACTION_OPTIONS[selectedInteraction].label,
     searchResults: Array.isArray(body.searchResults) ? body.searchResults : [],
     searchError: ""
   };
@@ -650,6 +881,17 @@ app.post("/generate", async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: error.message || "生成失败，请检查 API Key、余额、网络，或者模型名。" });
+  }
+});
+
+app.post("/save-html", async (req, res) => {
+  try {
+    const html = req.body.html;
+    if (!html || !html.trim()) return res.status(400).json({ error: "缺少 HTML 内容。" });
+    res.json({ success: true, ...(await saveOutputHtml(html)) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message || "保存 HTML 失败。" });
   }
 });
 
