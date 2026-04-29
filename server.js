@@ -671,6 +671,17 @@ function buildComponentLibraryPrompt() {
 - 如果使用 FilterableList、CompareWorkbench、ScoreCalculator、TimelineRail，必须写可运行 JS。`;
 }
 
+function buildButtonMotionRequirement() {
+  return `
+Button motion requirement:
+- Every generated page must include smooth iOS-like micro-interactions for all clickable controls: button, .btn, .button, [role="button"], input[type="button"], input[type="submit"], and CTA-style links.
+- Define reusable CSS motion tokens such as --ease-ios: cubic-bezier(0.22, 1, 0.36, 1), --ease-ios-control: cubic-bezier(0.2, 0.8, 0.2, 1), --duration-fast: 140ms, --duration-base: 260ms.
+- Buttons should transition transform, box-shadow, background-color, border-color, color, opacity, and filter. Keep the motion subtle and premium: hover translateY(-1px) to translateY(-2px), active scale(0.97-0.99), focus-visible ring/outline.
+- Do not animate width, height, left, top, or layout-affecting properties for buttons. Avoid jitter, bounce, shake, infinite pulsing, or loud decorative animation.
+- Disabled and loading states must not jump; use opacity/cursor and keep stable dimensions.
+- Add @media (prefers-reduced-motion: reduce) to disable transitions/animations for accessibility.`;
+}
+
 function buildFastSystemPrompt(today, selectedStyle, visualAssetsRequired = false) {
   return `
 你是高级前端网页生成器，只输出可直接打开的完整单文件 HTML，不要 Markdown、解释或代码块。
@@ -694,6 +705,8 @@ function buildFastSystemPrompt(today, selectedStyle, visualAssetsRequired = fals
 ${STYLE_OPTIONS[selectedStyle].prompt}
 
 ${buildComponentLibraryPrompt()}
+
+${buildButtonMotionRequirement()}
 
 ${visualAssetsRequired ? buildVisualAssetRequirement() : ""}
 
@@ -749,7 +762,7 @@ Research fallback:
 
 function buildQualityReviewPrompt() {
   return `你是 HTML 质量审查器。只返回严格 JSON，不要 Markdown。
-检查维度：完整 HTML、移动端适配、真实交互、资料来源/更新时间、结构是否单调、是否有假按钮/假筛选、脚本语法风险。
+检查维度：完整 HTML、移动端适配、真实交互、资料来源/更新时间、结构是否单调、是否有假按钮/假筛选、脚本语法风险、所有按钮/CTA 是否有稳定顺滑的类 iOS 微交互过渡。
 思考模式额外检查：是否有完整主题视觉系统（首屏主视觉、图标/纹理/缩略图风格一致）、至少 3 个内容相关缩略图/插画、至少 1 个真实复合交互模块（对比器/计算器/筛选排序/时间线/评分器等）、是否包含摘要/关键结论/证据或数据/风险限制/行动建议/来源更新时间等高信息密度结构。
 格式：{"ok":true,"issues":[],"fixInstruction":""}
 如果有明显问题，ok=false，issues 写短句，fixInstruction 写给局部补丁编辑器的一句话修复要求。只报告真正影响质量或可用性的问题。`;
@@ -972,7 +985,7 @@ async function createPatchForHtml({ instruction, currentHtml, selectedModel, sel
       role: "system",
       content: `You are an HTML patch editor. Return strict JSON only, no Markdown or explanation.
 Format: {"patches":[{"find":"an exact continuous string from the current HTML","replace":"replacement string"}]}
-Rules: find must exist exactly and be long enough; change only relevant local parts; do not replace the whole body/style/script/html unless explicitly asked; preserve working JS; if DOM ids/classes change, include the matching JS selector patch; max 12 patches.`
+Rules: find must exist exactly and be long enough; change only relevant local parts; do not replace the whole body/style/script/html unless explicitly asked; preserve working JS; if DOM ids/classes change, include the matching JS selector patch; keep or add smooth iOS-like button transitions when editing controls; max 12 patches.`
     },
     {
       role: "user",
@@ -1009,6 +1022,7 @@ Rules:
 - Use inline styles or existing classes for visual changes. Do not rely on adding global CSS.
 - Make the requested change clearly visible; do not return a no-op or tiny cosmetic change unless asked.
 - Prefer replacing the entire selected block when the request affects layout, style, visual hierarchy, or multiple child elements.
+- If the selected block contains buttons, links styled as buttons, tabs, filters, or CTA controls, keep or add smooth iOS-like transitions for hover, active, focus-visible, disabled, and loading states without animating layout size.
 - Preserve valid HTML and existing working interactions unless the user asks to change them.
 - Do not reference content outside the selected block.`
     },

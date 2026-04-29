@@ -298,18 +298,36 @@
       margin-bottom: 10px;
     }
     .block-status { color: #6b7280; font-size: 13px; line-height: 1.5; }
-    .block-actions, .block-list {
+    .block-actions {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
     }
     .block-list {
+      display: flex;
       align-items: stretch;
+      gap: 8px;
+      flex-wrap: wrap;
+      max-height: 0;
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 1px solid transparent;
+      opacity: 0;
+      overflow: hidden;
+      transition:
+        max-height var(--duration-base) var(--ease-ios-soft),
+        margin-top var(--duration-base) var(--ease-ios-soft),
+        padding-top var(--duration-base) var(--ease-ios-soft),
+        border-color var(--duration-base) var(--ease-ios),
+        opacity var(--duration-base) var(--ease-ios);
+    }
+    .block-list.is-open {
+      max-height: 168px;
       margin-top: 10px;
       padding-top: 10px;
-      border-top: 1px solid #edf1f6;
-      max-height: 168px;
+      border-top-color: #edf1f6;
+      opacity: 1;
       overflow: auto;
     }
     .block-chip {
@@ -614,6 +632,7 @@
             <button id="moveBlockUpBtn" class="small-btn ghost-btn" type="button">上移</button>
             <button id="moveBlockDownBtn" class="small-btn ghost-btn" type="button">下移</button>
             <button id="deleteBlockBtn" class="small-btn ghost-btn" type="button">删除</button>
+            <button id="blockListToggleBtn" class="small-btn ghost-btn" type="button">展开区块列表</button>
             <button id="refineSelectedBtn" class="small-btn" type="button">只修改选中区块</button>
           </div>
         </div>
@@ -725,6 +744,7 @@
     const moveBlockUpBtn = $("moveBlockUpBtn");
     const moveBlockDownBtn = $("moveBlockDownBtn");
     const deleteBlockBtn = $("deleteBlockBtn");
+    const blockListToggleBtn = $("blockListToggleBtn");
     const refineSelectedBtn = $("refineSelectedBtn");
     const blockActions = refineSelectedBtn.closest(".block-actions");
     const refineActions = refineBtn.closest(".refine-actions");
@@ -751,6 +771,7 @@
     let visualProgress = 0;
     let blockSelectMode = false;
     let blockRefineMode = false;
+    let blockListOpen = false;
     let selectedBlock = null;
     let pendingPreviewFocus = null;
     let pendingPreviewScroll = null;
@@ -1067,19 +1088,30 @@
       if (!doc) return;
       doc.querySelectorAll(".__ai_editor_selected").forEach((item) => item.classList.remove("__ai_editor_selected"));
     }
+    function setBlockListOpen(open) {
+      blockListOpen = Boolean(open);
+      blockList.classList.toggle("is-open", blockListOpen);
+      blockListToggleBtn.textContent = blockListOpen ? "收起区块列表" : "展开区块列表";
+    }
     function renderBlockEditor() {
       if (!currentHtml) {
         blockStatus.textContent = "生成网页后，可开启点选并管理页面区块。";
         blockList.innerHTML = "";
+        blockListToggleBtn.disabled = true;
+        setBlockListOpen(false);
         return;
       }
       const doc = parseCurrentHtml();
       const blocks = getCandidateBlocks(doc);
       const selectedElement = getSelectedElement(doc);
+      if (!blocks.length) blockListOpen = false;
       blockStatus.textContent = selectedElement
         ? `已选中：${getElementLabel(selectedElement)}`
         : blockSelectMode ? "点选已开启：在预览里点击一个区块。" : "可从列表选择区块，或开启点选后在预览里点击。";
       selectBlockBtn.textContent = blockSelectMode ? "关闭点选" : "开启点选";
+      blockListToggleBtn.disabled = !blocks.length;
+      blockListToggleBtn.textContent = blockListOpen ? "收起区块列表" : `展开区块列表${blocks.length ? ` (${blocks.length})` : ""}`;
+      blockList.classList.toggle("is-open", blockListOpen && Boolean(blocks.length));
       blockList.innerHTML = "";
       const fragment = document.createDocumentFragment();
       blocks.forEach((block, index) => {
@@ -1306,6 +1338,7 @@
       currentHtml = resultData.html || "";
       currentSearchResults = resultData.searchResults || [];
       selectedBlock = null;
+      blockListOpen = false;
       if (sourceMode === "srcdoc") {
         preview.removeAttribute("src");
         preview.srcdoc = currentHtml;
@@ -1406,6 +1439,7 @@
       currentHtml = item.html || "";
       currentSearchResults = item.searchResults || [];
       selectedBlock = null;
+      blockListOpen = false;
       setBlockRefineMode(false);
       promptInput.value = "";
       updateModel(item.modelUsed || "deepseek-chat");
@@ -1430,6 +1464,7 @@
       currentHtml = "";
       currentSearchResults = [];
       selectedBlock = null;
+      blockListOpen = false;
       setBlockRefineMode(false);
       refineInput.value = "";
       preview.removeAttribute("src");
@@ -1644,6 +1679,11 @@
       }
       renderBlockEditor();
       installPreviewEditor();
+    });
+    blockListToggleBtn.addEventListener("click", () => {
+      if (!currentHtml) return;
+      setBlockListOpen(!blockListOpen);
+      renderBlockEditor();
     });
     moveBlockUpBtn.addEventListener("click", () => safelyManageSelectedBlock("up"));
     moveBlockDownBtn.addEventListener("click", () => safelyManageSelectedBlock("down"));
