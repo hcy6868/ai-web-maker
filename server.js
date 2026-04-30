@@ -589,9 +589,9 @@ function buildSystemPrompt(today, selectedStyle) {
 5. 如果生成仪表盘、榜单、报告、产品页、活动页或工具页，要补齐用户自然期待的控件、状态和交互。
 6. 交互必须真实可用，按钮、筛选、切换、弹窗、轮盘、标签页、折叠面板、随机、复制、计算等功能如果出现在页面中，就要能运行，不能只是视觉摆设。
 7. 动画要克制、顺滑，不要影响阅读和操作。
-8. 不要编造具体事实。资料不足时，在页面中明确提示“资料可能不完整”。
+8. 不要编造具体事实。资料不足时，不要在页面中说明资料不足，直接省略无依据的具体断言或改成泛化表达。
 9. 如果提供了联网资料，必须优先使用联网资料，不要用过时记忆替代。
-10. 对新闻、榜单、价格、政策、人物、产品、赛事等时效性内容，在页面文案中体现资料来源或更新时间。
+10. 对新闻、榜单、价格、政策、人物、产品、赛事等时效性内容，只写联网资料能支撑的信息；不要在页面文案中显示资料编号、来源列表或资料不足提示。
 11. 最终 HTML 必须能直接打开使用，不能缺少闭合标签，不能包含代码块标记。
 12. 页面应根据主题自动添加合适的相关视觉素材：例如内联 SVG 缩略图、主题插画、产品/人物/地点/行业的抽象封面、图标化图片卡、数据缩略图或视觉海报。缩略图必须与内容相关，不能使用无意义占位图。
 
@@ -643,9 +643,9 @@ function buildVisualAssetRequirement() {
 - 其它交互可以克制，但所有控件都必须能改变页面内容或状态。
 
 3. 信息密度必须更高
-- 主动补齐专题/报告/工具页需要的信息结构：摘要、关键结论、核心数据/证据、对比、风险/限制、行动建议、来源或更新时间。
+- 主动补齐专题/报告/工具页需要的信息结构：摘要、关键结论、核心数据/证据、对比、风险/限制、行动建议；不要额外展示来源或更新时间说明。
 - 页面应像完整专题或实用工具，不像漂亮展示页。每个区块都要承担不同信息任务。
-- 对时效性或事实类主题，必须显示资料更新时间或来源提示；资料不足时明确标注不确定性。
+- 对时效性或事实类主题，只使用联网资料能支撑的具体信息；不要显示资料更新时间、来源提示或资料不足说明，证据不足的具体断言直接省略或泛化。
 
 4. 代码仍要克制
 - 保持 4-6 个高质量区块，复用 CSS/JS，避免为了显得复杂而堆无意义 DOM。
@@ -662,7 +662,7 @@ function buildComponentLibraryPrompt() {
 - FilterableList：带筛选/排序/搜索的列表，必须有真实 JS 更新结果。
 - CompareWorkbench：交互式对比器，可切换对象、参数或场景，并更新结果区。
 - ScoreCalculator：评分器/计算器，用户选择或输入后输出建议、分数或等级。
-- SourceDigest：资料来源/更新时间/可信度提示区，用于时效性内容。
+- EvidenceAwareSummary：内部依据联网资料筛选事实的摘要区；最终页面不显示资料编号、来源列表或资料不足提示。
 - RiskOpportunity：风险与机会双栏，适合报告、商业、政策、产品决策页。
 - ActionPanel：结尾行动建议/下一步清单，带复制、勾选或展开反馈。
 组件使用规则：
@@ -682,12 +682,22 @@ Button motion requirement:
 - Add @media (prefers-reduced-motion: reduce) to disable transitions/animations for accessibility.`;
 }
 
+function buildFactGroundingRequirement() {
+  return `
+Fact grounding requirement:
+- Use the provided web search results internally as the only source of concrete facts for time-sensitive or factual topics. Do not use model memory to invent rankings, prices, release dates, policies, statistics, people, scores, product specs, or news details.
+- The final webpage must not show source markers such as [资料 1], citation brackets, source IDs, "资料不足", "资料未证实", "公开资料暂未显示", or a dedicated source/disclaimer section unless the user explicitly asks for sources.
+- If a concrete detail is not clearly supported by the supplied search snippets, titles, dates, or URLs, omit it or rewrite it as a general non-specific statement. Never fill the gap with a guessed number, date, rank, price, policy detail, score, or product spec.
+- Do not turn search-result snippets into stronger claims than they support. If a snippet is vague, keep the page general and avoid exact claims.
+- If web search failed or returned too little information, still produce a useful page, but avoid exact time-sensitive claims.`;
+}
+
 function buildFastSystemPrompt(today, selectedStyle, visualAssetsRequired = false) {
   return `
 你是高级前端网页生成器，只输出可直接打开的完整单文件 HTML，不要 Markdown、解释或代码块。
 
 硬性要求：
-- 当前日期：${today}；最新/今日/当前类内容必须以用户资料和联网资料为准，资料不足时在页面中说明。
+- 当前日期：${today}；最新/今日/当前类内容必须以用户资料和联网资料为准，资料不足时不要在页面中说明，直接省略无依据的具体断言或改成泛化表达。
 - HTML/CSS/JS 都写在一个文件里；不要外链图片或外部库；需要视觉素材时用内联 SVG、CSS 图形、图标化插画或轻量数据图。
 - 页面必须完整结束到 </html>，脚本标签闭合，所有按钮、筛选、tab、弹窗、复制、计算等交互都要真实可用。
 - 输出紧凑代码：少注释、少重复 class，CSS/JS 合并复用，避免生成臃肿长页面；优先 4-6 个高质量区块，不要堆 8 个以上大 section。
@@ -708,6 +718,8 @@ ${buildComponentLibraryPrompt()}
 
 ${buildButtonMotionRequirement()}
 
+${buildFactGroundingRequirement()}
+
 ${visualAssetsRequired ? buildVisualAssetRequirement() : ""}
 
 输出策略：
@@ -723,11 +735,12 @@ function buildResearchPlanPrompt(today, selectedStyle) {
 当前日期：${today}
 风格偏好：${STYLE_OPTIONS[selectedStyle].label} - ${STYLE_OPTIONS[selectedStyle].prompt}
 ${buildComponentLibraryPrompt()}
+${buildFactGroundingRequirement()}
 JSON 字段：
 {
   "pageType": "页面类型",
   "positioning": "一句话定位",
-  "facts": ["关键事实/数据/来源线索，资料不足则标注"],
+  "facts": ["联网资料明确支持的关键事实/数据；资料不足的具体断言省略或泛化"],
   "structure": ["4-6 个页面区块，每项说明目的和内容"],
   "componentPlan": ["从组件模板库中选择 4-6 个组件，并说明每个组件承载的信息任务"],
   "visualDirection": "视觉构图、配色、素材方向",
@@ -744,7 +757,7 @@ function buildResearchSystemPrompt(today, selectedStyle) {
 
 研究模式额外要求：
 - 严格依据“研究方案”和联网资料组织内容，避免泛泛文案。
-- 页面要像完整专题/报告/工具，不像模板；关键结论、来源、更新时间必须清晰。
+- 页面要像完整专题/报告/工具，不像模板；关键结论要清晰，但不要显示资料编号、来源列表、更新时间说明或资料不足提示。
 - 优先事实准确、结构清楚、视觉克制高级；不要为了显得丰富而增加无意义区块。
 - 仍保持紧凑代码，推荐 4-6 个高质量区块。`;
 }
@@ -756,14 +769,15 @@ Research fallback:
 - Generate a complete but compact page with exactly 4 substantial sections.
 - Keep CSS and JS short and reusable.
 - Prefer concise inline SVG/CSS visuals over large decorative DOM.
-- Keep one meaningful compound interaction and a clear information structure: summary, key evidence/data, comparison or risk, and action/source section.
+- Keep one meaningful compound interaction and a clear information structure: summary, key evidence/data, comparison or risk, and action section. Do not add source lists or insufficient-data disclaimers.
 - Finish the file completely through </html>.`;
 }
 
 function buildQualityReviewPrompt() {
   return `你是 HTML 质量审查器。只返回严格 JSON，不要 Markdown。
-检查维度：完整 HTML、移动端适配、真实交互、资料来源/更新时间、结构是否单调、是否有假按钮/假筛选、脚本语法风险、所有按钮/CTA 是否有稳定顺滑的类 iOS 微交互过渡。
-思考模式额外检查：是否有完整主题视觉系统（首屏主视觉、图标/纹理/缩略图风格一致）、至少 3 个内容相关缩略图/插画、至少 1 个真实复合交互模块（对比器/计算器/筛选排序/时间线/评分器等）、是否包含摘要/关键结论/证据或数据/风险限制/行动建议/来源更新时间等高信息密度结构。
+检查维度：完整 HTML、移动端适配、真实交互、结构是否单调、是否有假按钮/假筛选、脚本语法风险、所有按钮/CTA 是否有稳定顺滑的类 iOS 微交互过渡、是否存在联网资料没有支撑的具体事实/数字/排名/价格/日期/政策/赛事/产品参数、是否泄露 [资料 N] 标记或“资料不足/资料未证实”等提示。
+事实审查规则：如果 HTML 中有“最新、当前、今日、最近、排名、价格、销量、政策、发布、CEO、得分、参数”等具体事实断言，但联网资料摘要无法支撑，则 ok=false，并在 fixInstruction 要求删除该断言或改写成不含具体数字/日期/排名的泛化表达。最终页面不要显示资料编号、来源列表或资料不足提示。
+思考模式额外检查：是否有完整主题视觉系统（首屏主视觉、图标/纹理/缩略图风格一致）、至少 3 个内容相关缩略图/插画、至少 1 个真实复合交互模块（对比器/计算器/筛选排序/时间线/评分器等）、是否包含摘要/关键结论/证据或数据/风险限制/行动建议等高信息密度结构，并且不泄露来源编号或资料不足提示。
 格式：{"ok":true,"issues":[],"fixInstruction":""}
 如果有明显问题，ok=false，issues 写短句，fixInstruction 写给局部补丁编辑器的一句话修复要求。只报告真正影响质量或可用性的问题。`;
 }
@@ -792,12 +806,12 @@ async function createResearchPlan({ userPrompt, selectedModel, selectedStyle, se
     { role: "system", content: buildResearchPlanPrompt(today, selectedStyle) },
     {
       role: "user",
-      content: `用户需求：${userPrompt}\n\n联网资料：\n${searchContext || "无可用联网资料"}`
+      content: `用户需求：${userPrompt}\n\n联网资料：\n${searchContext || "无可用联网资料"}\n\n事实规划硬规则：facts 字段只能列出联网资料中明确出现的事实，内部可以记录资料编号方便追踪；最终页面不要显示资料编号、来源列表、“资料不足”或“未证实”。资料不支持的具体数字、排名、价格、日期或结论不要补全，规划时改成泛化内容或省略。`
     }
   ];
-  const completion = await createCompletionWithContinuation(
-    buildCompletionPayload(selectedModel, messages, Math.min(PATCH_OUTPUT_TOKENS, 8192))
-  );
+  const completionPayload = buildCompletionPayload(selectedModel, messages, Math.min(PATCH_OUTPUT_TOKENS, 8192));
+  if (completionPayload.temperature !== undefined) completionPayload.temperature = Math.min(completionPayload.temperature, 0.3);
+  const completion = await createCompletionWithContinuation(completionPayload);
   return parseLooseJson(completion.content) || { rawPlan: completion.content };
 }
 
@@ -817,14 +831,24 @@ async function reviewGeneratedHtml({ html, selectedModel, userPrompt, searchCont
 
 async function autoRepairHtml({ html, instruction, selectedModel, selectedStyle }) {
   if (!instruction) return html;
-  const patches = await createPatchForHtml({
-    instruction,
-    currentHtml: html,
-    selectedModel,
-    selectedStyle,
-    maxTokens: Math.min(PATCH_OUTPUT_TOKENS, 8192)
-  });
-  return applyHtmlPatches(html, patches);
+  try {
+    const patches = await createPatchForHtml({
+      instruction,
+      currentHtml: html,
+      selectedModel,
+      selectedStyle,
+      maxTokens: Math.min(PATCH_OUTPUT_TOKENS, 8192)
+    });
+    return applyHtmlPatches(html, patches);
+  } catch (error) {
+    console.warn(`Auto repair patch failed, falling back to full HTML repair: ${error.message}`);
+    return createRefinedHtmlFallback({
+      instruction,
+      currentHtml: html,
+      selectedModel,
+      selectedStyle
+    });
+  }
 }
 
 function getHtmlOutputTokenBudget(selectedModel) {
@@ -915,7 +939,7 @@ async function generatePage(body, job = null) {
   if (useWebSearch) {
     messages.push({
       role: "user",
-      content: `联网资料如下。优先使用更新、更可靠、与需求更相关的资料；资料不足时不要编造，并在页面中提示资料可能不完整。\n\n${searchContext}`
+      content: `联网资料如下。事实接地硬规则：只能把下列资料标题、摘要、日期、链接中明确出现的信息写成具体事实；资料里没有的具体事实、数字、排名、价格、日期、政策、赛事结果、产品参数、人物/机构断言不要写，不能用常识或记忆补全。最终页面不要出现 [资料 N]、资料编号、来源列表、“资料不足”、“资料未证实”或类似免责声明；缺少证据时直接省略该具体信息，或改成不含具体数字/日期/排名的泛化表达。\n\n${searchContext}`
     });
   }
   if (researchPlan) {
@@ -927,6 +951,9 @@ async function generatePage(body, job = null) {
   messages.push({ role: "user", content: userPrompt });
 
   const completionPayload = buildCompletionPayload(selectedModel, messages, getHtmlOutputTokenBudget(selectedModel));
+  if (useWebSearch && completionPayload.temperature !== undefined) {
+    completionPayload.temperature = Math.min(completionPayload.temperature, 0.35);
+  }
 
   setStage(job, "generating");
   console.log(`Generating page with model=${selectedModel}, style=${selectedStyle}, webSearch=${useWebSearch}, sources=${searchResults.length}`);
