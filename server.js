@@ -10,18 +10,19 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const OUTPUT_DIR = path.join(__dirname, "outputs");
 
-const SEARCH_RESULT_LIMIT = 4;
-const SEARCH_MERGED_LIMIT = 8;
-const SEARCH_TIMEOUT_MS = 8000;
+const SEARCH_RESULT_LIMIT = Number(process.env.SEARCH_RESULT_LIMIT || 10);
+const SEARCH_MERGED_LIMIT = Number(process.env.SEARCH_MERGED_LIMIT || 24);
+const SEARCH_TIMEOUT_MS = Number(process.env.SEARCH_TIMEOUT_MS || 12000);
 const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
 const JOB_TTL_MS = 30 * 60 * 1000;
-const SEARCH_TIERS = ["week", "year", "fiveYears"];
+const SEARCH_TIERS = ["week", "year", "fiveYears", "any"];
+const SEARCH_QUERY_VARIANTS_LIMIT = Number(process.env.SEARCH_QUERY_VARIANTS_LIMIT || 3);
 const MAX_OUTPUT_TOKENS = Number(process.env.MAX_OUTPUT_TOKENS || 16384);
 const PATCH_OUTPUT_TOKENS = Number(process.env.PATCH_OUTPUT_TOKENS || 8192);
 const RESEARCH_OUTPUT_TOKENS = Number(process.env.RESEARCH_OUTPUT_TOKENS || 20000);
 const RESEARCH_PATCH_TOKENS = Number(process.env.RESEARCH_PATCH_TOKENS || 10000);
 const CONTINUATION_ATTEMPTS = Number(process.env.CONTINUATION_ATTEMPTS || 4);
-const SEARCH_SNIPPET_LIMIT = Number(process.env.SEARCH_SNIPPET_LIMIT || 180);
+const SEARCH_SNIPPET_LIMIT = Number(process.env.SEARCH_SNIPPET_LIMIT || 320);
 
 const searchCache = new Map();
 const inFlightSearches = new Map();
@@ -340,6 +341,30 @@ function buildFreshQuery(query, freshness) {
   return `${query} ${option.queryHint || "最新"} 最新 ${formatDateForQuery(new Date())}`;
 }
 
+function buildResearchQueries(query) {
+  const compact = String(query || "").trim();
+  if (!compact) return [];
+
+  const lower = compact.toLowerCase();
+  const queries = [compact];
+  const isRanking = /榜单|排行|排名|top|best|rank|销量|推荐/.test(lower);
+  const isGame = /游戏|手游|端游|steam|switch|ps5|xbox|game|games|rpg|moba|fps/.test(lower);
+
+  if (isRanking) {
+    queries.push(`${compact} list ranking comparison data`);
+    queries.push(`${compact} top 20 entries details`);
+  }
+  if (isGame) {
+    queries.push(`${compact} wiki characters items maps mechanics`);
+    queries.push(`${compact} database guide roster weapons levels`);
+  }
+  if (!isRanking && !isGame) {
+    queries.push(`${compact} latest data report`);
+  }
+
+  return [...new Set(queries)].slice(0, SEARCH_QUERY_VARIANTS_LIMIT);
+}
+
 function normalizeSearchResults(results) {
   return results
     .filter((item) => item && (item.title || item.description || item.url))
@@ -438,26 +463,37 @@ async function searchWeb(query, freshness) {
   if (inFlightSearches.has(cacheKey)) return inFlightSearches.get(cacheKey);
 
   const promise = (async () => {
-    const braveResults = await searchWithBrave(finalQuery, freshness);
-    if (braveResults) {
-      searchCache.set(cacheKey, { createdAt: Date.now(), results: braveResults });
-      return braveResults;
+    const providers = [
+      process.env.BRAVE_SEARCH_API_KEY ? searchWithBrave(finalQuery, freshness) : null,
+      process.env.SERPER_API_KEY ? searchWithSerper(finalQuery, freshness) : null
+    ].filter(Boolean);
+
+    if (!providers.length) {
+      throw new Error("缺少搜索服务 Key。请在 .env 中配置 BRAVE_SEARCH_API_KEY 或 SERPER_API_KEY。");
     }
 
-    const serperResults = await searchWithSerper(finalQuery, freshness);
-    if (serperResults) {
-      searchCache.set(cacheKey, { createdAt: Date.now(), results: serperResults });
-      return serperResults;
+    const settled = await Promise.allSettled(providers);
+    const successful = settled
+      .filter((item) => item.status === "fulfilled" && Array.isArray(item.value))
+      .map((item) => item.value);
+    const results = mergeSearchResults(successful, SEARCH_RESULT_LIMIT);
+    if (results.length) {
+      searchCache.set(cacheKey, { createdAt: Date.now(), results });
+      return results;
     }
 
-    throw new Error("缺少搜索服务 Key。请在 .env 中配置 BRAVE_SEARCH_API_KEY 或 SERPER_API_KEY。");
+    const errors = settled
+      .filter((item) => item.status === "rejected")
+      .map((item) => item.reason?.message)
+      .filter(Boolean);
+    throw new Error(errors.join("；") || "搜索服务未返回可用结果。");
   })().finally(() => inFlightSearches.delete(cacheKey));
 
   inFlightSearches.set(cacheKey, promise);
   return promise;
 }
 
-function mergeSearchResults(groups) {
+function mergeSearchResults(groups, limit = SEARCH_MERGED_LIMIT) {
   const seen = new Set();
   const merged = [];
   const addItem = (item) => {
@@ -479,7 +515,7 @@ function mergeSearchResults(groups) {
   for (const group of groups) {
     for (const item of group) {
       addItem(item);
-      if (merged.length >= SEARCH_MERGED_LIMIT) return merged;
+      if (merged.length >= limit) return merged;
     }
   }
 
@@ -487,10 +523,11 @@ function mergeSearchResults(groups) {
 }
 
 async function searchWebLayered(query) {
+  const queries = buildResearchQueries(query);
   const settled = await Promise.all(
-    SEARCH_TIERS.map(async (freshness) => {
+    SEARCH_TIERS.flatMap((freshness) => queries.map(async (searchQuery) => {
       try {
-        const results = tagResults(await searchWeb(query, freshness), freshness);
+        const results = tagResults(await searchWeb(searchQuery, freshness), freshness);
         return {
           freshness,
           results,
@@ -499,7 +536,7 @@ async function searchWebLayered(query) {
       } catch (error) {
         return { freshness, results: [], error: `${getFreshnessOption(freshness).label}：${error.message}` };
       }
-    })
+    }))
   );
 
   const results = mergeSearchResults(settled.map((item) => item.results));
@@ -690,6 +727,36 @@ Fact grounding requirement:
 - If a concrete detail is not clearly supported by the supplied search snippets, titles, dates, or URLs, omit it or rewrite it as a general non-specific statement. Never fill the gap with a guessed number, date, rank, price, policy detail, score, or product spec.
 - Do not turn search-result snippets into stronger claims than they support. If a snippet is vague, keep the page general and avoid exact claims.
 - If web search failed or returned too little information, still produce a useful page, but avoid exact time-sensitive claims.`;
+}
+
+function buildContentDepthInstruction(userPrompt, sourceCount) {
+  const prompt = String(userPrompt || "").toLowerCase();
+  const isRanking = /榜单|排行|排名|top|best|rank|销量|推荐/.test(prompt);
+  const isGame = /游戏|手游|端游|steam|switch|ps5|xbox|game|games|rpg|moba|fps/.test(prompt);
+  const lines = [
+    `Content depth requirement: ${sourceCount} web results are available. Use breadth from the supplied results before generalizing.`
+  ];
+
+  if (isRanking) {
+    lines.push(
+      "For ranking/list pages, build a substantial list by default: target 12-20 entries when the supplied results support that many; never stop at 5-8 entries unless the sources truly contain fewer usable items.",
+      "Each entry should carry useful structured fields such as category, key reason, differentiator, status/metric if supported, and a short note. Add search/filter/sort controls for the list."
+    );
+  }
+
+  if (isGame) {
+    lines.push(
+      "For game-related pages, include a richer in-page data set when sources support it: target 12-24 concrete entities across characters, factions/classes, items/weapons, maps/levels, modes, mechanics, bosses, quests, or tips depending on the game.",
+      "Represent game data as structured arrays or tables inside the HTML/JS so filters, comparison, loadout builders, galleries, or selectors have enough real content to feel usable."
+    );
+  }
+
+  if (!isRanking && !isGame) {
+    lines.push("Prefer information-rich pages with enough examples, comparisons, and concrete details to feel complete, while staying grounded in the supplied sources.");
+  }
+
+  lines.push("Do not invent unsupported facts. If a detail is not in the supplied results, omit it or keep it generic.");
+  return lines.join("\n");
 }
 
 function buildFastSystemPrompt(today, selectedStyle, visualAssetsRequired = false) {

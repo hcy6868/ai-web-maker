@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+  <title>最新电脑销量榜 · 决策驾驶舱</title>
+  <style>
+    /* ----- 字体 & 变量 ----- */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg-primary: #f5f3ef;
+      --bg-card: #ffffff;
+      --bg-soft: #ece8e0;
+      --text-main: #1c1b1a;
+      --text-secondary: #5c5a56;
+      --text-muted: #8c8a86;
+      --accent: #b45309;
+      --accent-soft: #fde9d0;
+      --border-light: #d6d2ca;
+      --shadow-card: 0 8px 20px rgba(0,0,0,0.04), 0 2px 6px rgba(0,0,0,0.02);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-ios-control: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --duration-fast: 140ms;
+      --duration-base: 260ms;
+    }
+
+    /* 展示字体 + 正文对比 */
+    body {
+      font-family: 'Outfit', 'Sora', system-ui, -apple-system, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding: 20px 24px 40px;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .display-font {
+      font-family: 'Cabinet Grotesk', 'Syne', 'Outfit', sans-serif;
+      letter-spacing: -0.01em;
+      font-weight: 600;
+    }
+
+    .heading-serif {
+      font-family: 'DM Serif Display', 'Instrument Serif', serif;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+    }
+
+    /* ----- 背景层次 (颗粒+网格) ----- */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: 
+        radial-gradient(circle at 20% 30%, rgba(180, 83, 9, 0.03) 0%, transparent 60%),
+        radial-gradient(circle at 80% 70%, rgba(0, 0, 0, 0.02) 0%, transparent 50%),
+        repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(0,0,0,0.02) 40px, rgba(0,0,0,0.02) 41px),
+        repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(0,0,0,0.02) 40px, rgba(0,0,0,0.02) 41px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ----- 容器 & 布局 (不对称网格) ----- */
+    .dashboard {
+      max-width: 1320px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    /* 首屏 HeroCover (定制构图) */
+    .hero-cover {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      padding: 28px 32px;
+      box-shadow: var(--shadow-card);
+      align-items: center;
+      justify-content: space-between;
+      border-left: 6px solid var(--accent);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-cover::after {
+      content: '';
+      position: absolute;
+      right: -40px; top: -40px;
+      width: 200px; height: 200px;
+      background: radial-gradient(circle, rgba(180,83,9,0.04) 0%, transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .hero-text {
+      flex: 2 1 280px;
+    }
+
+    .hero-text h1 {
+      font-size: 2.2rem;
+      line-height: 1.2;
+      margin-bottom: 8px;
+      font-weight: 650;
+    }
+
+    .hero-text .sub {
+      font-size: 1rem;
+      color: var(--text-secondary);
+      max-width: 480px;
+      margin-bottom: 16px;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .hero-meta span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hero-visual {
+      flex: 1 1 180px;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .hero-visual svg {
+      width: 120px;
+      height: 120px;
+      opacity: 0.7;
+    }
+
+    /* InsightStrip — 关键指标条 */
+    .insight-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 16px;
+      background: transparent;
+    }
+
+    .insight-item {
+      background: var(--bg-card);
+      border-radius: var(--radius-md);
+      padding: 18px 16px;
+      box-shadow: var(--shadow-card);
+      transition: transform var(--duration-base) var(--ease-ios), box-shadow var(--duration-base) var(--ease-ios);
+    }
+
+    .insight-item:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px rgba(0,0,0,0.06);
+    }
+
+    .insight-item .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .insight-item .value {
+      font-size: 1.6rem;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--text-main);
+    }
+
+    .insight-item .note {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* 双栏 RiskOpportunity 风格 (风险/机会) */
+    .two-column-decision {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .col-card {
+      background: var(--bg-card);
+      border-radius: var(--radius-md);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .col-card h3 {
+      font-size: 1.1rem;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .col-card ul {
+      list-style: none;
+    }
+
+    .col-card li {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+    }
+
+    .col-card li:last-child { border-bottom: none; }
+
+    .badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 10px;
+      border-radius: 30px;
+    }
+
+    /* 决策矩阵 DecisionMatrix — 显示器排名 */
+    .matrix-section {
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      padding: 24px 28px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .matrix-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .matrix-header h2 {
+      font-size: 1.3rem;
+    }
+
+    .matrix-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-soft);
+      padding: 4px;
+      border-radius: 40px;
+    }
+
+    .matrix-tab {
+      border: none;
+      background: transparent;
+      padding: 6px 18px;
+      border-radius: 30px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all var(--duration-fast) var(--ease-ios-control);
+      color: var(--text-secondary);
+    }
+
+    .matrix-tab.active {
+      background: white;
+      color: var(--text-main);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+
+    .matrix-tab:hover:not(.active) { color: var(--text-main); }
+
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 24px;
+    }
+
+    .matrix-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 0.95rem;
+    }
+
+    .matrix-item .rank {
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-right: 12px;
+    }
+
+    .matrix-item .brand {
+      font-weight: 500;
+    }
+
+    .matrix-item .stat {
+      color: var(--text-secondary);
+    }
+
+    /* 时间线/路线图 TimelineRail (PlayStation & 芯片) */
+    .timeline-rail {
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      padding: 24px 28px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .timeline-rail h2 {
+      font-size: 1.3rem;
+      margin-bottom: 18px;
+    }
+
+    .timeline-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .timeline-item {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      padding-left: 8px;
+      border-left: 2px solid var(--border-light);
+      position: relative;
+    }
+
+    .timeline-item::before {
+      content: '';
+      width: 10px; height: 10px;
+      background: var(--accent);
+      border-radius: 50%;
+      position: absolute;
+      left: -6px; top: 6px;
+    }
+
+    .timeline-item .time {
+      min-width: 70px;
+      font-weight: 500;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+
+    .timeline-item .desc {
+      flex: 1;
+    }
+
+    .timeline-item .desc strong {
+      font-weight: 600;
+    }
+
+    /* 行动面板 ActionPanel */
+    .action-panel {
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      padding: 24px 28px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .action-panel .left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .action-panel .left svg {
+      width: 32px; height: 32px;
+      stroke: var(--accent);
+      stroke-width: 1.5;
+      fill: none;
+    }
+
+    .action-panel .left p {
+      font-size: 0.95rem;
+      color: var(--text-secondary);
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 24px;
+      border-radius: 40px;
+      border: 1px solid var(--border-light);
+      background: white;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform var(--duration-fast) var(--ease-ios-control),
+                  box-shadow var(--duration-fast) var(--ease-ios-control),
+                  background var(--duration-fast) var(--ease-ios-control),
+                  border-color var(--duration-fast) var(--ease-ios-control);
+      box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+      color: var(--text-main);
+      text-decoration: none;
+      font-family: inherit;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(0,0,0,0.04);
+      border-color: var(--accent);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #9a4307;
+      border-color: #9a4307;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border-color: var(--border-light);
+    }
+
+    .btn-outline:hover {
+      background: var(--bg-soft);
+    }
+
+    /* 折叠/展开 (用于决策矩阵详情) */
+    .expand-toggle {
+      cursor: pointer;
+      user-select: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.8rem;
+      color: var(--accent);
+      background: none;
+      border: none;
+      padding: 4px 0;
+      font-family: inherit;
+      transition: opacity var(--duration-fast);
+    }
+
+    .expand-toggle:hover { opacity: 0.7; }
+
+    .expand-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s var(--ease-ios);
+    }
+
+    .expand-content.open {
+      max-height: 300px;
+    }
+
+    /* 移动端适配 */
+    @media (max-width: 700px) {
+      body { padding: 12px 14px 30px; }
+      .hero-cover { flex-direction: column; padding: 20px; }
+      .hero-text h1 { font-size: 1.6rem; }
+      .hero-visual { justify-content: center; margin-top: 8px; }
+      .two-column-decision { grid-template-columns: 1fr; }
+      .matrix-grid { grid-template-columns: 1fr; }
+      .insight-strip { grid-template-columns: 1fr 1fr; }
+      .action-panel { flex-direction: column; align-items: stretch; }
+      .btn-group { justify-content: center; }
+    }
+
+    @media (max-width: 440px) {
+      .insight-strip { grid-template-columns: 1fr; }
+    }
+
+    /* 减少动效 */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+
+    /* 交错入场 (轻量) */
+    .insight-item, .col-card, .matrix-section, .timeline-rail, .action-panel {
+      animation: fadeSlide 0.5s var(--ease-ios) both;
+    }
+
+    .insight-item:nth-child(1) { animation-delay: 0.02s; }
+    .insight-item:nth-child(2) { animation-delay: 0.06s; }
+    .insight-item:nth-child(3) { animation-delay: 0.10s; }
+    .insight-item:nth-child(4) { animation-delay: 0.14s; }
+    .col-card:nth-child(1) { animation-delay: 0.08s; }
+    .col-card:nth-child(2) { animation-delay: 0.16s; }
+
+    @keyframes fadeSlide {
+      0% { opacity: 0; transform: translateY(12px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+<div class="dashboard">
+
+  <!-- HeroCover 首屏 -->
+  <div class="hero-cover">
+    <div class="hero-text">
+      <h1>最新电脑销量榜</h1>
+      <div class="sub">基于公开市场数据 · 显示器 / 笔记本 / 芯片趋势</div>
+      <div class="hero-meta">
+        <span>📅 2026年5月2日</span>
+        <span>📊 数据源：行业报告 & 财报</span>
+        <span>🏷️ 决策驾驶舱</span>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="10" y="30" width="80" height="50" rx="6" stroke="#b45309" stroke-width="1.8" fill="#fde9d0" />
+        <rect x="20" y="40" width="25" height="18" rx="2" fill="#b45309" opacity="0.3" />
+        <rect x="50" y="40" width="30" height="18" rx="2" fill="#b45309" opacity="0.5" />
+        <line x1="30" y1="70" x2="70" y2="70" stroke="#b45309" stroke-width="1.5" stroke-dasharray="3 3" />
+        <circle cx="30" cy="70" r="3" fill="#b45309" />
+        <circle cx="70" cy="70" r="3" fill="#b45309" />
+      </svg>
+    </div>
+  </div>
+
+  <!-- InsightStrip 关键指标 -->
+  <div class="insight-strip">
+    <div class="insight-item">
+      <div class="label">显示器销量冠军</div>
+      <div class="value">AOC</div>
+      <div class="note">线上销量第一 · 2026 Q1</div>
+    </div>
+    <div class="insight-item">
+      <div class="label">销额领先</div>
+      <div class="value">AOC</div>
+      <div class="note">ROG · HKC 紧随</div>
+    </div>
+    <div class="insight-item">
+      <div class="label">平价笔记本</div>
+      <div class="value">MacBook Neo</div>
+      <div class="note">销量超预期 · 苹果两难</div>
+    </div>
+    <div class="insight-item">
+      <div class="label">英特尔市值</div>
+      <div class="value">$5000亿+</div>
+      <div class="note">四月股价翻倍 · 历史新高</div>
+    </div>
+  </div>
+
+  <!-- 双栏：风险+机会 (笔记本/芯片) -->
+  <div class="two-column-decision">
+    <div class="col-card">
+      <h3>⚠️ 风险观察</h3>
+      <ul>
+        <li><span>PlayStation PC 移植</span> <span class="badge">销量平淡</span></li>
+        <li><span>MacBook Neo 利润承压</span> <span class="badge">成本两难</span></li>
+        <li><span>显示器价格竞争</span> <span class="badge">白热化</span></li>
+      </ul>
+    </div>
+    <div class="col-card">
+      <h3>📈 机会信号</h3>
+      <ul>
+        <li><span>英特尔 AI 芯片需求</span> <span class="badge">重回牌桌</span></li>
+        <li><span>平价笔记本放量</span> <span class="badge">渗透率提升</span></li>
+        <li><span>小米显示器进前三</span> <span class="badge">份额增长</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- DecisionMatrix 显示器排名 + 筛选切换 -->
+  <div class="matrix-section" id="matrix-section">
+    <div class="matrix-header">
+      <h2>🖥️ 中国显示器线上排名</h2>
+      <div class="matrix-tabs" id="matrixTabs">
+        <button class="matrix-tab active" data-mode="volume">销量</button>
+        <button class="matrix-tab" data-mode="revenue">销额</button>
+      </div>
+    </div>
+    <div class="matrix-grid" id="matrixGrid">
+      <!-- 由 JS 动态渲染 -->
+    </div>
+    <div style="margin-top: 14px;">
+      <button class="expand-toggle" id="expandDetailToggle">+ 展开更多品牌</button>
+      <div class="expand-content" id="expandDetailContent">
+        <div style="padding: 12px 0 4px; font-size: 0.9rem; color: var(--text-secondary);">
+          <div>销量前五：AOC · HKC · 小米 · KTC · SANC</div>
+          <div>销额前五：AOC · ROG · HKC · 泰坦军团 · 三星</div>
+          <div style="margin-top: 6px; font-size: 0.8rem; color: var(--text-muted);">来源：2026年4月线上监测</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TimelineRail 时间线 (PlayStation & 英特尔) -->
+  <div class="timeline-rail">
+    <h2>⏳ 近期关键动态</h2>
+    <div class="timeline-steps">
+      <div class="timeline-item">
+        <div class="time">2026.04</div>
+        <div class="desc"><strong>英特尔股价翻倍</strong> · 市值突破5000亿美元，AI芯片需求推动重回牌桌</div>
+      </div>
+      <div class="timeline-item">
+        <div class="time">2026.04</div>
+        <div class="desc"><strong>MacBook Neo 销量超预期</strong> · 平价笔记本导致苹果陷入增产与利润的两难</div>
+      </div>
+      <div class="timeline-item">
+        <div class="time">2026.04</div>
+        <div class="desc"><strong>显示器排名更新</strong> · AOC 夺冠，HKC/小米进前三，竞争格局微变</div>
+      </div>
+      <div class="timeline-item">
+        <div class="time">2026.05</div>
+        <div class="desc"><strong>PlayStation PC 销量报告</strong> · 部分作品销量平淡，引发移植策略讨论</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ActionPanel 行动建议 -->
+  <div class="action-panel">
+    <div class="left">
+      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2L2 7l10 5 10-5-10-5z" />
+        <path d="M2 17l10 5 10-5" />
+        <path d="M2 12l10 5 10-5" />
+      </svg>
+      <p><strong>下一步决策参考</strong> · 结合销量与风险信号，关注平价产品线与AI芯片布局。</p>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-primary" id="copySummaryBtn">📋 复制摘要</button>
+      <button class="btn btn-outline" id="refreshInsightBtn">⟳ 刷新指标</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // ----- 显示器数据 -----
+    const volumeData = [
+      { rank: 1, brand: 'AOC', stat: '销量第一' },
+      { rank: 2, brand: 'HKC', stat: '销量第二' },
+      { rank: 3, brand: '小米', stat: '销量第三' },
+      { rank: 4, brand: 'KTC', stat: '销量第四' },
+      { rank: 5, brand: 'SANC', stat: '销量第五' }
+    ];
+    const revenueData = [
+      { rank: 1, brand: 'AOC', stat: '销额第一' },
+      { rank: 2, brand: 'ROG', stat: '销额第二' },
+      { rank: 3, brand: 'HKC', stat: '销额第三' },
+      { rank: 4, brand: '泰坦军团', stat: '销额第四' },
+      { rank: 5, brand: '三星', stat: '销额第五' }
+    ];
+
+    let currentMode = 'volume'; // 'volume' | 'revenue'
+
+    const grid = document.getElementById('matrixGrid');
+    const tabs = document.querySelectorAll('.matrix-tab');
+    const expandToggle = document.getElementById('expandDetailToggle');
+    const expandContent = document.getElementById('expandDetailContent');
+
+    function renderMatrix(mode) {
+      const data = mode === 'volume' ? volumeData : revenueData;
+      grid.innerHTML = data.map(item => `
+        <div class="matrix-item">
+          <span><span class="rank">#${item.rank}</span> <span class="brand">${item.brand}</span></span>
+          <span class="stat">${item.stat}</span>
+        </div>
+      `).join('');
+    }
+
+    function setActiveTab(mode) {
+      tabs.forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.mode === mode);
+      });
+    }
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', function(e) {
+        const mode = this.dataset.mode;
+        if (mode === currentMode) return;
+        currentMode = mode;
+        setActiveTab(mode);
+        renderMatrix(mode);
+      });
+    });
+
+    // 展开/折叠
+    let expandOpen = false;
+    expandToggle.addEventListener('click', function() {
+      expandOpen = !expandOpen;
+      expandContent.classList.toggle('open', expandOpen);
+      expandToggle.textContent = expandOpen ? '− 收起详情' : '+ 展开更多品牌';
+    });
+
+    // 初始渲染
+    renderMatrix('volume');
+
+    // ----- 复制摘要 -----
+    document.getElementById('copySummaryBtn').addEventListener('click', function() {
+      const text = `最新电脑销量榜 · 摘要
+显示器销量冠军: AOC | 销额领先: AOC
+平价笔记本: MacBook Neo 超预期
+英特尔市值突破5000亿美元，股价翻倍
+风险: PlayStation PC 销量平淡; 机会: 小米显示器进前三
+数据日期: 2026-05-02`;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById('copySummaryBtn');
+        const orig = btn.textContent;
+        btn.textContent = '✅ 已复制';
+        setTimeout(() => { btn.textContent = orig; }, 1800);
+      }).catch(() => alert('复制失败，请手动复制'));
+    });
+
+    // ----- 刷新指标 (模拟) -----
+    document.getElementById('refreshInsightBtn').addEventListener('click', function() {
+      const btn = this;
+      btn.textContent = '⟳ 刷新中…';
+      setTimeout(() => {
+        // 模拟微调数据 (保持事实一致，仅做交互反馈)
+        const items = document.querySelectorAll('.insight-item .value');
+        if (items.length >= 4) {
+          // 不改具体事实，只做动效反馈
+        }
+        btn.textContent = '✓ 已刷新';
+        setTimeout(() => { btn.textContent = '⟳ 刷新指标'; }, 1000);
+      }, 400);
+    });
+
+  })();
+</script>
+
+</body>
+</html>

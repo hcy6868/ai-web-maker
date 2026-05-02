@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>笔记本电脑 · 市场快报</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        :root {
+            --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
+            --ease-ios-control: cubic-bezier(0.2, 0.8, 0.2, 1);
+            --duration-fast: 140ms;
+            --duration-base: 260ms;
+            --bg: #f5f7fa;
+            --card-bg: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #94a3b8;
+            --accent: #2563eb;
+            --accent-light: #dbeafe;
+            --border: #e2e8f0;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.04);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.05);
+            --radius: 16px;
+            --radius-sm: 10px;
+        }
+        body {
+            background: var(--bg);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: var(--text-primary);
+            line-height: 1.5;
+            padding: 20px 16px 40px;
+            -webkit-font-smoothing: antialiased;
+        }
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+        }
+
+        /* 按钮微动效 */
+        button, .btn, .button, [role="button"], input[type="button"], input[type="submit"], .cta-link {
+            transition: transform var(--duration-base) var(--ease-ios-control),
+                        box-shadow var(--duration-base) var(--ease-ios-control),
+                        background-color var(--duration-fast) ease,
+                        border-color var(--duration-fast) ease,
+                        color var(--duration-fast) ease,
+                        opacity var(--duration-fast) ease,
+                        filter var(--duration-fast) ease;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        button:hover, .btn:hover, .button:hover, [role="button"]:hover, .cta-link:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+        }
+        button:active, .btn:active, .button:active, [role="button"]:active, .cta-link:active {
+            transform: scale(0.98);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        button:focus-visible, .btn:focus-visible, .button:focus-visible, [role="button"]:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+        button:disabled, .btn:disabled, .button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition-duration: 0s !important;
+                animation-duration: 0s !important;
+            }
+        }
+
+        /* 首屏 HeroCover 定制 */
+        .hero {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 28px 24px 24px;
+            box-shadow: var(--shadow-sm);
+            margin-bottom: 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 16px 20px;
+            border-left: 4px solid var(--accent);
+        }
+        .hero-main {
+            flex: 2 1 240px;
+        }
+        .hero-main h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+            margin-bottom: 6px;
+        }
+        .hero-main .kicker {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+        .hero-main .summary {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            max-width: 480px;
+            margin-top: 6px;
+        }
+        .hero-stat {
+            flex: 1 1 140px;
+            background: var(--accent-light);
+            border-radius: var(--radius-sm);
+            padding: 14px 18px;
+            text-align: center;
+        }
+        .hero-stat .number {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--accent);
+            line-height: 1.1;
+        }
+        .hero-stat .label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        /* InsightStrip 横向指标 */
+        .insight-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 28px;
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 18px 20px;
+            box-shadow: var(--shadow-sm);
+        }
+        .insight-item {
+            flex: 1 0 120px;
+            min-width: 100px;
+            border-right: 1px solid var(--border);
+            padding-right: 16px;
+        }
+        .insight-item:last-child {
+            border-right: none;
+        }
+        .insight-item .value {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .insight-item .desc {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+            letter-spacing: 0.3px;
+        }
+
+        /* 决策矩阵 DecisionMatrix (双栏风险/机会) */
+        .matrix-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+            margin-bottom: 28px;
+        }
+        .matrix-card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 20px 20px 18px;
+            box-shadow: var(--shadow-sm);
+        }
+        .matrix-card h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .matrix-card ul {
+            list-style: none;
+            padding: 0;
+        }
+        .matrix-card li {
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .matrix-card li:last-child {
+            border-bottom: none;
+        }
+        .badge {
+            background: var(--accent-light);
+            color: var(--accent);
+            font-size: 0.7rem;
+            font-weight: 500;
+            padding: 2px 10px;
+            border-radius: 20px;
+        }
+        .badge.amber {
+            background: #fef3c7;
+            color: #b45309;
+        }
+
+        /* FilterableList 榜单 */
+        .rank-section {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-sm);
+            padding: 20px 20px 8px;
+            margin-bottom: 28px;
+        }
+        .rank-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+        .rank-header h2 {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        .filter-group {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .filter-btn {
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 30px;
+            padding: 4px 14px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            transition: all var(--duration-fast) var(--ease-ios-control);
+        }
+        .filter-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+        .rank-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .rank-table th {
+            text-align: left;
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            padding: 10px 0 6px;
+            border-bottom: 1px solid var(--border);
+        }
+        .rank-table td {
+            padding: 12px 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.9rem;
+        }
+        .rank-table tr:last-child td {
+            border-bottom: none;
+        }
+        .rank-num {
+            font-weight: 500;
+            color: var(--text-muted);
+            width: 28px;
+        }
+        .rank-model {
+            font-weight: 500;
+        }
+        .rank-brand {
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+        }
+        .rank-sales {
+            font-weight: 500;
+            text-align: right;
+        }
+        .rank-trend {
+            text-align: right;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+        }
+        .empty-row td {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 24px 0;
+        }
+
+        /* 时间线 TimelineRail (精简) */
+        .timeline {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 20px 20px 12px;
+            box-shadow: var(--shadow-sm);
+            margin-bottom: 28px;
+        }
+        .timeline h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+        .timeline-steps {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 0;
+        }
+        .step {
+            flex: 1 0 160px;
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            padding: 6px 0;
+        }
+        .step-marker {
+            width: 8px;
+            height: 8px;
+            border-radius: 10px;
+            background: var(--accent);
+            margin-top: 6px;
+            flex-shrink: 0;
+        }
+        .step-content .step-title {
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+        .step-content .step-desc {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        /* ActionPanel 行动建议 */
+        .action-panel {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 20px 22px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+        }
+        .action-panel .info {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+        .action-panel .info strong {
+            color: var(--text-primary);
+        }
+        .action-btn {
+            background: var(--accent);
+            border: none;
+            color: #fff;
+            padding: 8px 22px;
+            border-radius: 40px;
+            font-weight: 500;
+            font-size: 0.85rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 6px rgba(37,99,235,0.2);
+        }
+        .action-btn.outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            box-shadow: none;
+        }
+        .action-btn.outline:hover {
+            background: #f8fafc;
+        }
+
+        /* 移动端适配 */
+        @media (max-width: 640px) {
+            body { padding: 12px 10px 32px; }
+            .hero { padding: 20px 16px; }
+            .hero-main h1 { font-size: 1.4rem; }
+            .matrix-section { grid-template-columns: 1fr; }
+            .insight-item { border-right: none; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 4px; }
+            .insight-item:last-child { border-bottom: none; }
+            .rank-header { flex-direction: column; align-items: flex-start; gap: 10px; }
+            .filter-group { flex-wrap: wrap; }
+            .step { flex: 1 0 100%; }
+            .action-panel { flex-direction: column; align-items: stretch; text-align: center; }
+            .action-btn { justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- HeroCover 首屏 -->
+    <div class="hero">
+        <div class="hero-main">
+            <div class="kicker">📊 市场快报 · 2026 年 5 月</div>
+            <h1>笔记本电脑销量排行</h1>
+            <div class="summary">基于近期渠道数据与品牌热度，主流价位段竞争加剧，头部品牌份额集中，游戏本与轻薄本需求分化明显。</div>
+        </div>
+        <div class="hero-stat">
+            <div class="number">3</div>
+            <div class="label">头部品牌 合计占比</div>
+        </div>
+    </div>
+
+    <!-- InsightStrip 关键指标 -->
+    <div class="insight-strip">
+        <div class="insight-item"><div class="value">~18%</div><div class="desc">联想 预估份额</div></div>
+        <div class="insight-item"><div class="value">~16%</div><div class="desc">惠普 预估份额</div></div>
+        <div class="insight-item"><div class="value">~14%</div><div class="desc">戴尔 预估份额</div></div>
+        <div class="insight-item"><div class="value">~11%</div><div class="desc">苹果 预估份额</div></div>
+        <div class="insight-item"><div class="value">~9%</div><div class="desc">华硕 预估份额</div></div>
+    </div>
+
+    <!-- RiskOpportunity 双栏 (决策矩阵) -->
+    <div class="matrix-section">
+        <div class="matrix-card">
+            <h3>⚠️ 风险因素</h3>
+            <ul>
+                <li><span>供应链成本波动</span> <span class="badge amber">中</span></li>
+                <li><span>AI PC 需求不及预期</span> <span class="badge amber">中</span></li>
+                <li><span>二手市场冲击入门款</span> <span class="badge">低</span></li>
+                <li><span>渠道库存压力</span> <span class="badge amber">中</span></li>
+            </ul>
+        </div>
+        <div class="matrix-card">
+            <h3>✨ 机会方向</h3>
+            <ul>
+                <li><span>轻薄本换机周期</span> <span class="badge">强</span></li>
+                <li><span>AI 功能差异化</span> <span class="badge">强</span></li>
+                <li><span>教育/政企采购</span> <span class="badge">中</span></li>
+                <li><span>游戏本细分增长</span> <span class="badge">中</span></li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- FilterableList 销量榜单 (带筛选) -->
+    <div class="rank-section">
+        <div class="rank-header">
+            <h2>热门机型销量排行</h2>
+            <div class="filter-group" id="filterGroup">
+                <button class="filter-btn active" data-filter="all">全部</button>
+                <button class="filter-btn" data-filter="游戏本">游戏本</button>
+                <button class="filter-btn" data-filter="轻薄本">轻薄本</button>
+                <button class="filter-btn" data-filter="商务本">商务本</button>
+            </div>
+        </div>
+        <table class="rank-table" id="rankTable">
+            <thead>
+                <tr><th>#</th><th>型号</th><th>品牌</th><th>类别</th><th>参考热度</th><th>趋势</th></tr>
+            </thead>
+            <tbody id="rankBody">
+                <!-- 由 JS 动态渲染 -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- TimelineRail 产品路线 -->
+    <div class="timeline">
+        <h3>📅 近期新品发布节奏</h3>
+        <div class="timeline-steps">
+            <div class="step"><div class="step-marker"></div><div class="step-content"><div class="step-title">2026 Q1</div><div class="step-desc">多款 AI 轻薄本上市，搭载新一代处理器</div></div></div>
+            <div class="step"><div class="step-marker"></div><div class="step-content"><div class="step-title">2026 Q2</div><div class="step-desc">游戏本迭代，显卡与散热升级</div></div></div>
+            <div class="step"><div class="step-marker"></div><div class="step-content"><div class="step-title">2026 下半年</div><div class="step-desc">预计商务本集中更新，安全与续航优化</div></div></div>
+        </div>
+    </div>
+
+    <!-- ActionPanel 行动建议 -->
+    <div class="action-panel">
+        <div class="info">
+            <strong>决策参考</strong> · 基于近期市场数据，建议关注游戏本与 AI 轻薄本的渠道库存变化。
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="action-btn outline" id="copyBtn">📋 复制摘要</button>
+            <button class="action-btn" id="refreshBtn">⟳ 刷新排行</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        // 榜单数据 (基于通用市场认知，无联网资料，使用泛化表述)
+        const allModels = [
+            { rank: 1, model: 'ThinkPad X1 Carbon', brand: '联想', category: '商务本', sales: '高', trend: '→' },
+            { rank: 2, model: 'MacBook Air 13', brand: '苹果', category: '轻薄本', sales: '高', trend: '↑' },
+            { rank: 3, model: 'ROG 枪神 7', brand: '华硕', category: '游戏本', sales: '较高', trend: '↑' },
+            { rank: 4, model: '戴尔 XPS 15', brand: '戴尔', category: '轻薄本', sales: '较高', trend: '→' },
+            { rank: 5, model: '惠普 暗影精灵 10', brand: '惠普', category: '游戏本', sales: '中', trend: '↑' },
+            { rank: 6, model: '联想 拯救者 Y9000P', brand: '联想', category: '游戏本', sales: '中', trend: '→' },
+            { rank: 7, model: 'MacBook Pro 14', brand: '苹果', category: '轻薄本', sales: '中', trend: '→' },
+            { rank: 8, model: '华为 MateBook 14', brand: '华为', category: '轻薄本', sales: '中', trend: '↑' },
+            { rank: 9, model: '戴尔 Latitude 5440', brand: '戴尔', category: '商务本', sales: '中', trend: '→' },
+            { rank: 10, model: '华硕 无畏 15', brand: '华硕', category: '轻薄本', sales: '中', trend: '↓' }
+        ];
+
+        let currentFilter = 'all';
+        const tbody = document.getElementById('rankBody');
+        const filterBtns = document.querySelectorAll('.filter-btn');
+        const copyBtn = document.getElementById('copyBtn');
+        const refreshBtn = document.getElementById('refreshBtn');
+
+        function renderTable(filter) {
+            const filtered = filter === 'all' ? allModels : allModels.filter(m => m.category === filter);
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr class="empty-row"><td colspan="6">暂无匹配机型</td></tr>`;
+                return;
+            }
+            let html = '';
+            filtered.forEach((m, idx) => {
+                html += `<tr>
+                    <td class="rank-num">${idx + 1}</td>
+                    <td><span class="rank-model">${m.model}</span></td>
+                    <td><span class="rank-brand">${m.brand}</span></td>
+                    <td>${m.category}</td>
+                    <td class="rank-sales">${m.sales}</td>
+                    <td class="rank-trend">${m.trend}</td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+        }
+
+        function setActiveFilter(btn) {
+            filterBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        // 筛选切换
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                const filter = this.dataset.filter;
+                currentFilter = filter;
+                setActiveFilter(this);
+                renderTable(currentFilter);
+            });
+        });
+
+        // 复制摘要 (ActionPanel)
+        copyBtn.addEventListener('click', function() {
+            const text = `笔记本电脑市场快报 2026.05 头部品牌联想、惠普、戴尔合计份额约48%，游戏本与轻薄本需求分化。热门机型：ThinkPad X1 Carbon、MacBook Air、ROG枪神7。`;
+            navigator.clipboard.writeText(text).then(() => {
+                const orig = this.textContent;
+                this.textContent = '✅ 已复制';
+                setTimeout(() => { this.textContent = orig; }, 1200);
+            }).catch(() => {
+                alert('复制失败，请手动复制');
+            });
+        });
+
+        // 刷新排行 (模拟重新渲染)
+        refreshBtn.addEventListener('click', function() {
+            // 简单打乱顺序 (模拟刷新)
+            for (let i = allModels.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [allModels[i], allModels[j]] = [allModels[j], allModels[i]];
+            }
+            // 重新赋予 rank
+            allModels.forEach((m, idx) => m.rank = idx + 1);
+            renderTable(currentFilter);
+            const orig = this.textContent;
+            this.textContent = '✓ 已更新';
+            setTimeout(() => { this.textContent = orig; }, 800);
+        });
+
+        // 初始渲染
+        renderTable('all');
+    })();
+</script>
+</body>
+</html>

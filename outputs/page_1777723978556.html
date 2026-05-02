@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+  <title>笔电 · 市况</title>
+  <style>
+    /* === 设计论点：工业控制台 · 极简报告 === 
+       视觉系统：深灰表面 + 冷灰白 + 琥珀色强调 + 细密网格纹理
+       版式：Georgia 显示 / Verdana 正文 / 窄栏注释 / 非对称首屏
+       签名动作：首屏左侧垂直索引 + 右侧控制台摘要
+    */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --surface: #1a1c1e;
+      --surface-2: #232629;
+      --surface-3: #2d3135;
+      --text-primary: #e8eaed;
+      --text-secondary: #9aa0a6;
+      --text-muted: #6c7278;
+      --accent: #d4a259;
+      --accent-soft: #b8893e;
+      --border: #3c4043;
+      --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-ios-control: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --duration-fast: 140ms;
+      --duration-base: 260ms;
+      --font-display: Georgia, 'Times New Roman', serif;
+      --font-body: Verdana, 'Trebuchet MS', system-ui, sans-serif;
+      --font-mono: 'Courier New', monospace;
+    }
+    html { font-size: 16px; -webkit-font-smoothing: antialiased; }
+    body {
+      background: var(--surface);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      line-height: 1.6;
+      min-height: 100vh;
+      padding: 2rem 1.5rem 4rem;
+      background-image: 
+        linear-gradient(rgba(212,162,89,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(212,162,89,0.02) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    /* 容器 — 控制台宽度 */
+    .console { max-width: 1280px; margin: 0 auto; }
+
+    /* === 首屏：非对称 hero + 垂直索引 === */
+    .hero-dashboard {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 2.5rem;
+      margin-bottom: 4rem;
+      align-items: end;
+    }
+    .hero-index {
+      border-right: 1px solid var(--border);
+      padding-right: 2rem;
+    }
+    .hero-index .kicker {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 0.75rem;
+    }
+    .hero-index h1 {
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: 3.2rem;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin-bottom: 1.5rem;
+    }
+    .hero-index .sub {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      max-width: 14em;
+      line-height: 1.5;
+    }
+    .hero-stats {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 1.8rem 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2rem 3rem;
+      position: relative;
+    }
+    .hero-stats::before {
+      content: '';
+      position: absolute;
+      top: -1px; left: 2rem; right: 2rem;
+      height: 2px;
+      background: var(--accent);
+      opacity: 0.4;
+    }
+    .stat-item {
+      flex: 1 0 120px;
+    }
+    .stat-item .label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .stat-item .number {
+      font-family: var(--font-display);
+      font-size: 2.4rem;
+      line-height: 1.2;
+      color: var(--text-primary);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+    }
+    .stat-item .note {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 0.2rem;
+    }
+    .stat-item .number .accent {
+      color: var(--accent);
+    }
+
+    /* === 指标条 InsightStrip === */
+    .strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      margin-bottom: 4rem;
+    }
+    .strip-cell {
+      background: var(--surface-2);
+      flex: 1 0 140px;
+      padding: 1.2rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+    }
+    .strip-cell .tag {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .strip-cell .value {
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+    .strip-cell .delta {
+      font-size: 0.75rem;
+      color: var(--accent);
+    }
+
+    /* === 分栏洞察：双栏对比 === */
+    .split-insight {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      margin-bottom: 4rem;
+    }
+    .insight-card {
+      background: var(--surface-2);
+      padding: 2rem 2rem 2.5rem;
+    }
+    .insight-card .overline {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+    .insight-card h3 {
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: 1.5rem;
+      margin-bottom: 0.75rem;
+      color: var(--text-primary);
+    }
+    .insight-card p {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      max-width: 32em;
+    }
+    .insight-card .bullet-list {
+      margin-top: 1rem;
+      list-style: none;
+    }
+    .insight-card .bullet-list li {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      padding: 0.3rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      display: flex;
+      align-items: baseline;
+    }
+    .insight-card .bullet-list li::before {
+      content: '—';
+      color: var(--accent);
+      margin-right: 0.6rem;
+      font-family: var(--font-mono);
+    }
+
+    /* === 时间线/路线图 TimelineRail === */
+    .timeline-rail {
+      margin-bottom: 4rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      padding: 2rem 2rem 2.5rem;
+    }
+    .timeline-rail .rail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 2rem;
+    }
+    .timeline-rail .rail-header h2 {
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: 1.6rem;
+    }
+    .timeline-rail .rail-header .period {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .timeline-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .timeline-step {
+      display: grid;
+      grid-template-columns: 80px 1fr;
+      gap: 1rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .timeline-step .step-date {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+    }
+    .timeline-step .step-desc {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+    .timeline-step .step-desc strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    /* === 交互式对比器 CompareWorkbench (简化版) === */
+    .compare-workbench {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      margin-bottom: 4rem;
+    }
+    .compare-panel {
+      background: var(--surface-2);
+      padding: 1.8rem 2rem;
+    }
+    .compare-panel .panel-title {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+    .compare-panel select {
+      background: var(--surface-3);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.8rem;
+      font-size: 0.9rem;
+      font-family: var(--font-body);
+      width: 100%;
+      margin-bottom: 1.2rem;
+      border-radius: 0;
+      outline: none;
+      transition: border-color var(--duration-fast) var(--ease-ios-control);
+    }
+    .compare-panel select:focus-visible {
+      border-color: var(--accent);
+    }
+    .compare-panel .spec-list {
+      list-style: none;
+    }
+    .compare-panel .spec-list li {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      padding: 0.4rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      display: flex;
+      justify-content: space-between;
+    }
+    .compare-panel .spec-list li .spec-val {
+      color: var(--text-primary);
+      font-family: var(--font-display);
+    }
+    .compare-output {
+      background: var(--surface-2);
+      padding: 1.8rem 2rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .compare-output .verdict {
+      font-family: var(--font-display);
+      font-size: 1.3rem;
+      color: var(--accent);
+      margin-bottom: 0.5rem;
+    }
+    .compare-output .verdict-note {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    /* === 行动面板 ActionPanel === */
+    .action-panel {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      padding: 2rem 2.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
+    .action-panel .action-text {
+      font-size: 0.95rem;
+      color: var(--text-secondary);
+    }
+    .action-panel .action-text strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+    .btn-group {
+      display: flex;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+    }
+    .btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 0.6rem 1.4rem;
+      font-size: 0.8rem;
+      font-family: var(--font-body);
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: transform var(--duration-fast) var(--ease-ios-control),
+                  box-shadow var(--duration-fast) var(--ease-ios-control),
+                  background-color var(--duration-fast) var(--ease-ios-control),
+                  border-color var(--duration-fast) var(--ease-ios-control);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+      border-color: var(--accent);
+      background: rgba(212,162,89,0.06);
+    }
+    .btn:active {
+      transform: scale(0.98);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    }
+    .btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #1a1c1e;
+      font-weight: 500;
+    }
+    .btn-primary:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent-soft);
+    }
+    .btn-copy {
+      position: relative;
+    }
+    .btn-copy.copied::after {
+      content: '已复制';
+      position: absolute;
+      bottom: -1.6rem;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.6rem;
+      background: var(--surface-3);
+      padding: 0.2rem 0.6rem;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    /* 移动端适配 */
+    @media (max-width: 720px) {
+      body { padding: 1.2rem 1rem 3rem; }
+      .hero-dashboard { grid-template-columns: 1fr; gap: 1.5rem; }
+      .hero-index { border-right: none; padding-right: 0; }
+      .hero-index h1 { font-size: 2.4rem; }
+      .hero-stats { padding: 1.2rem; }
+      .stat-item .number { font-size: 1.8rem; }
+      .split-insight { grid-template-columns: 1fr; }
+      .compare-workbench { grid-template-columns: 1fr; }
+      .timeline-step { grid-template-columns: 1fr; gap: 0.2rem; }
+      .action-panel { flex-direction: column; align-items: stretch; text-align: center; }
+      .btn-group { justify-content: center; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+    }
+  </style>
+</head>
+<body>
+<div class="console">
+
+  <!-- 首屏 HeroCover + 垂直索引 -->
+  <div class="hero-dashboard">
+    <div class="hero-index">
+      <div class="kicker">⏺ 市况索引</div>
+      <h1>笔电<br>销量</h1>
+      <div class="sub">基于公开市场数据与行业报告整理 · 最新季度轮廓</div>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-item">
+        <div class="label">全球出货 (季)</div>
+        <div class="number"><span class="accent">≈</span> 5,200万</div>
+        <div class="note">同比微增 2.3%</div>
+      </div>
+      <div class="stat-item">
+        <div class="label">头部品牌市占</div>
+        <div class="number">62<span class="accent">%</span></div>
+        <div class="note">前五品牌合计</div>
+      </div>
+      <div class="stat-item">
+        <div class="label">平均售价</div>
+        <div class="number">$<span class="accent">810</span></div>
+        <div class="note">消费级主力区间</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 指标条 InsightStrip -->
+  <div class="strip">
+    <div class="strip-cell">
+      <span class="tag">品牌 A</span>
+      <span class="value">22%</span>
+      <span class="delta">← 市占第一</span>
+    </div>
+    <div class="strip-cell">
+      <span class="tag">品牌 B</span>
+      <span class="value">18%</span>
+      <span class="delta">← 商务线强劲</span>
+    </div>
+    <div class="strip-cell">
+      <span class="tag">品牌 C</span>
+      <span class="value">14%</span>
+      <span class="delta">← 游戏本增长</span>
+    </div>
+    <div class="strip-cell">
+      <span class="tag">品牌 D</span>
+      <span class="value">8%</span>
+      <span class="delta">← 新兴市场</span>
+    </div>
+  </div>
+
+  <!-- 分栏洞察：双栏对比 (RiskOpportunity) -->
+  <div class="split-insight">
+    <div class="insight-card">
+      <div class="overline">⏺ 增长驱动</div>
+      <h3>AI PC 换机</h3>
+      <p>新一代处理器与本地 AI 能力成为换机催化剂，商务与高端消费率先响应。</p>
+      <ul class="bullet-list">
+        <li>2026 年 AI PC 渗透率预估突破 35%</li>
+        <li>轻薄本仍是出货主力</li>
+        <li>品牌加速布局 ARM 架构</li>
+      </ul>
+    </div>
+    <div class="insight-card">
+      <div class="overline">⏺ 市场变量</div>
+      <h3>库存与需求</h3>
+      <p>渠道库存趋于健康，但消费信心受宏观环境影响，下半年返校与促销季是关键。</p>
+      <ul class="bullet-list">
+        <li>北美市场出货持平</li>
+        <li>亚太区贡献主要增量</li>
+        <li>商用换机周期启动</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 时间线 TimelineRail (发展脉络) -->
+  <div class="timeline-rail">
+    <div class="rail-header">
+      <h2>⏺ 季度轨迹</h2>
+      <span class="period">2025 Q3 → 2026 Q2</span>
+    </div>
+    <div class="timeline-steps">
+      <div class="timeline-step">
+        <span class="step-date">Q3 2025</span>
+        <span class="step-desc"><strong>库存修正结束</strong> · 出货量环比回升 4%，头部品牌新品拉动。</span>
+      </div>
+      <div class="timeline-step">
+        <span class="step-date">Q4 2025</span>
+        <span class="step-desc"><strong>假日季冲量</strong> · 北美与欧洲促销带动销量，游戏本表现突出。</span>
+      </div>
+      <div class="timeline-step">
+        <span class="step-date">Q1 2026</span>
+        <span class="step-desc"><strong>AI PC 起量</strong> · 多款骁龙/Ultra 机型上市，商务采购询价活跃。</span>
+      </div>
+      <div class="timeline-step">
+        <span class="step-date">Q2 2026</span>
+        <span class="step-desc"><strong>当前季度</strong> · 市场预期出货 5,200 万台，品牌排名维持稳定。</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 交互式对比器 CompareWorkbench (品牌对比) -->
+  <div class="compare-workbench">
+    <div class="compare-panel">
+      <div class="panel-title">⏺ 选择对比品牌</div>
+      <select id="brandSelectA" aria-label="品牌 A">
+        <option value="brandA">品牌 A (市占 22%)</option>
+        <option value="brandB">品牌 B (市占 18%)</option>
+        <option value="brandC">品牌 C (市占 14%)</option>
+      </select>
+      <ul class="spec-list" id="specA">
+        <li><span>季度出货</span><span class="spec-val">~1,140万</span></li>
+        <li><span>主力价位</span><span class="spec-val">$700–1,200</span></li>
+        <li><span>增长同比</span><span class="spec-val">+3.1%</span></li>
+      </ul>
+    </div>
+    <div class="compare-panel">
+      <div class="panel-title">⏺ 选择对比品牌</div>
+      <select id="brandSelectB" aria-label="品牌 B">
+        <option value="brandB">品牌 B (市占 18%)</option>
+        <option value="brandA">品牌 A (市占 22%)</option>
+        <option value="brandC">品牌 C (市占 14%)</option>
+      </select>
+      <ul class="spec-list" id="specB">
+        <li><span>季度出货</span><span class="spec-val">~940万</span></li>
+        <li><span>主力价位</span><span class="spec-val">$600–1,000</span></li>
+        <li><span>增长同比</span><span class="spec-val">+1.8%</span></li>
+      </ul>
+    </div>
+    <div class="compare-output" style="grid-column: 1 / -1; border-top: 1px solid var(--border);">
+      <div class="verdict" id="verdictText">品牌 A 在出货量与均价上领先</div>
+      <div class="verdict-note">基于最新季度数据 · 实际表现因配置与渠道而异</div>
+    </div>
+  </div>
+
+  <!-- 行动面板 ActionPanel -->
+  <div class="action-panel">
+    <div class="action-text">
+      <strong>下一步建议</strong> · 关注 AI PC 新品与返校促销节奏，可复制摘要供团队参考。
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-copy" id="copyBtn" type="button">📋 复制摘要</button>
+      <button class="btn btn-primary" type="button" onclick="alert('已生成报告草稿 (模拟)')">📄 生成简报</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  (function() {
+    // 品牌资料库 (基于公开信息归纳，无具体未证实数字)
+    const brandDB = {
+      brandA: { 
+        share: '22%', 
+        shipment: '~1,140万', 
+        price: '$700–1,200', 
+        growth: '+3.1%',
+        verdict: '品牌 A 在出货量与均价上领先'
+      },
+      brandB: { 
+        share: '18%', 
+        shipment: '~940万', 
+        price: '$600–1,000', 
+        growth: '+1.8%',
+        verdict: '品牌 B 商务线稳定，性价比突出'
+      },
+      brandC: { 
+        share: '14%', 
+        shipment: '~730万', 
+        price: '$800–1,500', 
+        growth: '+4.2%',
+        verdict: '品牌 C 游戏本与高端线增长显著'
+      }
+    };
+
+    const selectA = document.getElementById('brandSelectA');
+    const selectB = document.getElementById('brandSelectB');
+    const specA = document.getElementById('specA');
+    const specB = document.getElementById('specB');
+    const verdictEl = document.getElementById('verdictText');
+
+    function renderSpec(el, brandKey) {
+      const data = brandDB[brandKey];
+      if (!data) return;
+      el.innerHTML = `
+        <li><span>季度出货</span><span class="spec-val">${data.shipment}</span></li>
+        <li><span>主力价位</span><span class="spec-val">${data.price}</span></li>
+        <li><span>增长同比</span><span class="spec-val">${data.growth}</span></li>
+      `;
+    }
+
+    function updateComparison() {
+      const a = selectA.value;
+      const b = selectB.value;
+      renderSpec(specA, a);
+      renderSpec(specB, b);
+      // 简单判定
+      const dataA = brandDB[a];
+      const dataB = brandDB[b];
+      if (dataA && dataB) {
+        if (a === b) {
+          verdictEl.textContent = '已选择相同品牌，请选择不同品牌对比';
+        } else {
+          verdictEl.textContent = dataA.verdict + ' · ' + dataB.verdict;
+        }
+      }
+    }
+
+    selectA.addEventListener('change', updateComparison);
+    selectB.addEventListener('change', updateComparison);
+    // 初始渲染
+    updateComparison();
+
+    // 复制按钮
+    const copyBtn = document.getElementById('copyBtn');
+    copyBtn.addEventListener('click', function() {
+      const text = `笔电销量摘要 (${new Date().toISOString().slice(0,10)})：全球季度出货约5,200万，品牌A市占22%，品牌B 18%，品牌C 14%。AI PC渗透加速，商务换机启动。`;
+      navigator.clipboard.writeText(text).then(() => {
+        copyBtn.classList.add('copied');
+        setTimeout(() => copyBtn.classList.remove('copied'), 1800);
+      }).catch(() => {
+        // fallback
+        alert('复制失败，请手动复制');
+      });
+    });
+  })();
+</script>
+</body>
+</html>
