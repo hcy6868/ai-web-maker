@@ -21,7 +21,7 @@ const MAX_OUTPUT_TOKENS = Number(process.env.MAX_OUTPUT_TOKENS || 16384);
 const PATCH_OUTPUT_TOKENS = Number(process.env.PATCH_OUTPUT_TOKENS || 8192);
 const RESEARCH_OUTPUT_TOKENS = Number(process.env.RESEARCH_OUTPUT_TOKENS || 20000);
 const RESEARCH_PATCH_TOKENS = Number(process.env.RESEARCH_PATCH_TOKENS || 10000);
-const CONTINUATION_ATTEMPTS = Number(process.env.CONTINUATION_ATTEMPTS || 4);
+const CONTINUATION_ATTEMPTS = Number(process.env.CONTINUATION_ATTEMPTS || 2);
 const SEARCH_SNIPPET_LIMIT = Number(process.env.SEARCH_SNIPPET_LIMIT || 320);
 
 const CLAUDE_GUIDELINES = (() => {
@@ -164,18 +164,33 @@ function hasCompleteHtml(text = "") {
 async function createCompletionWithContinuation(payload, options = {}) {
   const mode = options.mode || "text";
   const messages = payload.messages.slice();
+  const onChunk = options.onChunk;
+  const isStreaming = payload.stream === true;
   let content = "";
   let lastCompletion = null;
 
   for (let attempt = 0; attempt <= CONTINUATION_ATTEMPTS; attempt++) {
-    const completion = await client.chat.completions.create({ ...payload, messages });
-    lastCompletion = completion;
-    const choice = completion.choices[0] || {};
-    const chunk = choice.message?.content || "";
-    content += chunk;
+    if (isStreaming && attempt === 0) {
+      const stream = await client.chat.completions.create({ ...payload, messages });
+      for await (const chunk of stream) {
+        const delta = chunk.choices?.[0]?.delta?.content || "";
+        if (delta) {
+          content += delta;
+          if (onChunk) onChunk(delta, content);
+        }
+      }
+      lastCompletion = stream;
+    } else {
+      const completion = await client.chat.completions.create({ ...payload, messages, stream: false });
+      lastCompletion = completion;
+      const choice = completion.choices[0] || {};
+      const chunk = choice.message?.content || "";
+      content += chunk;
+      if (onChunk) onChunk(chunk, content);
+    }
 
     if (mode !== "html" || hasCompleteHtml(content)) {
-      return { content, completion };
+      return { content, completion: lastCompletion };
     }
 
     messages.length = 0;
@@ -625,7 +640,7 @@ function buildSystemPrompt(today, selectedStyle) {
 2. 不要 Markdown，不要代码块符号。
 3. 必须是单文件 HTML，CSS 和 JS 都写在 HTML 里。
 4. 不要使用外部图片链接，不要生成危险代码；如需图片，只能使用内联 SVG、CSS 图形、渐变纹理、图标化插画或数据可视化生成。
-5. 当前日期是 ${today}。任何“最新、今天、最近、当前”等表述都必须以这个日期和联网资料为准。
+5. 当前日期是 ${today}。任何"最新、今天、最近、当前"等表述都必须以这个日期和联网资料为准。
 
 高级质量规则：
 1. 页面必须有清晰的信息层级，不要只堆卡片；首屏、主体内容、辅助信息要有明确结构。
@@ -655,7 +670,7 @@ function buildSystemPrompt(today, selectedStyle) {
 4. 如果内容适合数据表达，必须使用 CSS/HTML 做轻量可视化。
 5. 至少在 2 个关键区域加入主题相关缩略图或插画元素，例如首屏封面视觉、榜单条目缩略图、新闻卡片缩略图、产品图形、地图/趋势/流程插画。必须用内联 SVG 或 CSS 实现，不能引用外部图片。
 6. 每个板块要有明确用途和不同视觉节奏。
-7. 页面必须有完成度：包括头部/首屏、核心内容、辅助信息、结尾行动区或总结区。
+7. 页面必须有完成度：包括头部/首屏、核心内容、辅助信息。结尾自然收束即可，禁止添加"下一步""行动清单""行动建议""待办清单""任务清单"这类结尾模块。
 
 页面风格要求：
 ${STYLE_OPTIONS[selectedStyle].prompt}
@@ -665,7 +680,7 @@ ${DEFAULT_INTERACTION.prompt}
 
 创意差异化强约束：
 1. 背景禁止使用单一纯色或只有普通线性渐变；必须有主题化层次，例如柔和光斑、网格、纸张纹理、波浪分区、地图感底纹、装饰贴纸、数据扫描线或品牌色块。
-2. 至少加入 2 个有记忆点的视觉组件，例如：互动轮盘、个性化贴纸、徽章云、浮动便签、雷达盘、趋势仪表、章节目录、时间轴、地图式信息块、对比滑块、任务清单或抽取器。
+2. 至少加入 2 个有记忆点的视觉组件，例如：互动轮盘、个性化贴纸、徽章云、浮动便签、雷达盘、趋势仪表、章节目录、时间轴、地图式信息块、对比滑块或抽取器。
 3. 不同风格必须产生明显不同的版式和组件，不允许只是换颜色。
 4. 当前选择的风格必须改变页面骨架、组件类型、信息密度和交互方式；禁止只改变背景、圆角、阴影、字体或配色。
 5. 每个风格要采用对应的版式原型：极简像品牌册，科技像控制台，商务像咨询报告，杂志像专题编辑页，活泼像互动任务板。
@@ -689,7 +704,7 @@ function buildVisualAssetRequirement() {
 - 其它交互可以克制，但所有控件都必须能改变页面内容或状态。
 
 3. 信息密度必须更高
-- 主动补齐专题/报告/工具页需要的信息结构：摘要、关键结论、核心数据/证据、对比、风险/限制、行动建议；不要额外展示来源或更新时间说明。
+- 主动补齐专题/报告/工具页需要的信息结构：摘要、关键结论、核心数据/证据、对比、风险/限制；不要额外展示来源或更新时间说明，也不要在页面结尾加"下一步计划"或"行动建议"模块。
 - 页面应像完整专题或实用工具，不像漂亮展示页。每个区块都要承担不同信息任务。
 - 对时效性或事实类主题，只使用联网资料能支撑的具体信息；不要显示资料更新时间、来源提示或资料不足说明，证据不足的具体断言直接省略或泛化。
 
@@ -710,7 +725,6 @@ function buildComponentLibraryPrompt() {
 - ScoreCalculator：评分器/计算器，用户选择或输入后输出建议、分数或等级。
 - EvidenceAwareSummary：内部依据联网资料筛选事实的摘要区；最终页面不显示资料编号、来源列表或资料不足提示。
 - RiskOpportunity：风险与机会双栏，适合报告、商业、政策、产品决策页。
-- ActionPanel：结尾行动建议/下一步清单，带复制、勾选或展开反馈。
 组件使用规则：
 - 每页选择 4-6 个组件，形成完整信息链路；不要把所有组件都堆上去。
 - 至少 2 个组件要根据当前风格改变外观和交互形态。
@@ -783,12 +797,19 @@ ${CLAUDE_GUIDELINES}
 
 质量标准：
 - 首屏要有定制构图，不要只有居中标题；主体要有清晰信息层级、移动端适配、可读字号和专业间距。
-- 至少使用 4 种内容结构，例如首屏、指标摘要、分栏洞察、对比/时间线、数据可视化、来源/结论。
+- 至少使用 4 种内容结构，例如首屏、指标摘要、分栏洞察、对比/时间线、数据可视化。
 - 避免整页同质卡片；最多一个重复卡片区，其余区块用不同布局节奏。
 - 配色跟主题走，避免默认紫蓝渐变；背景要有主题化层次但保持轻量。
 - 风格不能只体现在背景或颜色上；必须改变页面骨架、组件语言、信息密度和交互形式。
 - 按风格选择版式原型：极简=品牌册/作品集，科技=控制台/监控台，商务=咨询报告/决策矩阵，杂志=专题编辑页，活泼=互动任务板/玩具界面。
 - 交互适量实用：${DEFAULT_INTERACTION.prompt}
+
+视觉精致度规则：
+- 字体体系：标题和正文要有明显字体层级对比（标题更粗字重+更紧字间距，正文常规字重+舒适行高1.6-1.8）。中西文混排时西文优先 system-ui/Inter，中文优先 PingFang SC/Noto Sans SC/Microsoft YaHei。禁止全页单一字号。
+- 间距节奏：所有 padding、margin、gap 必须使用 4px 或 8px 的倍数（4,8,12,16,20,24,32,40,48...），保持垂直节奏一致。区块间距必须明显大于元素内间距，形成清晰的呼吸层次。
+- 色彩控制：使用 HSL 或 hsla 来保持同色系饱和度一致，便于微调明度。禁止纯黑 #000 和纯白 #fff，暗色系用 hsl(220,15%,6%) 到 hsl(220,15%,18%)，浅色系用 hsl(220,20%,96%) 到 hsl(220,20%,99%)。主色不超过 3 个，中性文字色用有温度的高级灰如 hsl(220,8%,40%)。
+- 纹理层次：背景禁止大面积扁平纯色。用渐变叠加、SVG feTurbulence 噪点滤镜、CSS repeating-linear-gradient 点阵/网格、或半透明径向光斑来增加"纸质感"和深度。
+- 边框克制：分隔线和边框统一用 1px solid rgba(0,0,0,0.06) 到 rgba(0,0,0,0.12) 的 alpha 表达，禁止使用 #ccc/#ddd 等死灰色硬边框。优先用间距留白代替物理分隔线。
 
 风格偏好：
 ${STYLE_OPTIONS[selectedStyle].prompt}
@@ -807,35 +828,12 @@ ${visualAssetsRequired ? buildVisualAssetRequirement() : ""}
 `;
 }
 
-function buildResearchPlanPrompt(today, selectedStyle) {
-  return `
-你是网页研究策划。只输出紧凑 JSON，不要 Markdown。
-目标：先研究和规划，再交给前端生成器实现。
-当前日期：${today}
-风格偏好：${STYLE_OPTIONS[selectedStyle].label} - ${STYLE_OPTIONS[selectedStyle].prompt}
-${buildComponentLibraryPrompt()}
-${buildFactGroundingRequirement()}
-JSON 字段：
-{
-  "pageType": "页面类型",
-  "positioning": "一句话定位",
-  "facts": ["联网资料明确支持的关键事实/数据；资料不足的具体断言省略或泛化"],
-  "structure": ["4-6 个页面区块，每项说明目的和内容"],
-  "componentPlan": ["从组件模板库中选择 4-6 个组件，并说明每个组件承载的信息任务"],
-  "visualDirection": "视觉构图、配色、素材方向",
-  "interactionPlan": "至少一个核心交互模块的状态、输入、输出和反馈",
-  "interactions": ["必要且真实可用的交互"],
-  "qualityRisks": ["容易出错的地方和规避方式"]
-}
-要求：优先事实准确和信息架构，不写 HTML，不铺陈废话。风格规划必须说明具体版式原型、组件语言、信息密度和交互方式，不能只写配色或背景。
-`;
-}
-
 function buildResearchSystemPrompt(today, selectedStyle) {
   return `${buildFastSystemPrompt(today, selectedStyle)}
 
 研究模式额外要求：
-- 严格依据“研究方案”和联网资料组织内容，避免泛泛文案。
+- 先在内部快速规划页面结构（页面类型、定位、4-6 个区块及其信息任务、视觉方向和核心交互），再直接输出 HTML。不要输出规划 JSON——规划只是你内部思考，最终只输出 HTML。
+- 严格依据联网资料组织内容，避免泛泛文案。
 - 页面要像完整专题/报告/工具，不像模板；关键结论要清晰，但不要显示资料编号、来源列表、更新时间说明或资料不足提示。
 - 优先事实准确、结构清楚、视觉克制高级；不要为了显得丰富而增加无意义区块。
 - 仍保持紧凑代码，推荐 4-6 个高质量区块。`;
@@ -848,15 +846,15 @@ Research fallback:
 - Generate a complete but compact page with exactly 4 substantial sections.
 - Keep CSS and JS short and reusable.
 - Prefer concise inline SVG/CSS visuals over large decorative DOM.
-- Keep one meaningful compound interaction and a clear information structure: summary, key evidence/data, comparison or risk, and action section. Do not add source lists or insufficient-data disclaimers.
+- Keep one meaningful compound interaction and a clear information structure: summary, key evidence/data, comparison or risk. Do not add source lists, insufficient-data disclaimers, or "next steps/action" panels.
 - Finish the file completely through </html>.`;
 }
 
 function buildQualityReviewPrompt() {
   return `你是 HTML 质量审查器。只返回严格 JSON，不要 Markdown。
-检查维度：完整 HTML、移动端适配、真实交互、结构是否单调、是否有假按钮/假筛选、脚本语法风险、所有按钮/CTA 是否有稳定顺滑的类 iOS 微交互过渡、是否存在联网资料没有支撑的具体事实/数字/排名/价格/日期/政策/赛事/产品参数、是否泄露 [资料 N] 标记或“资料不足/资料未证实”等提示。
-事实审查规则：如果 HTML 中有“最新、当前、今日、最近、排名、价格、销量、政策、发布、CEO、得分、参数”等具体事实断言，但联网资料摘要无法支撑，则 ok=false，并在 fixInstruction 要求删除该断言或改写成不含具体数字/日期/排名的泛化表达。最终页面不要显示资料编号、来源列表或资料不足提示。
-思考模式额外检查：是否有完整主题视觉系统（首屏主视觉、图标/纹理/缩略图风格一致）、至少 3 个内容相关缩略图/插画、至少 1 个真实复合交互模块（对比器/计算器/筛选排序/时间线/评分器等）、是否包含摘要/关键结论/证据或数据/风险限制/行动建议等高信息密度结构，并且不泄露来源编号或资料不足提示。
+检查维度：完整 HTML、移动端适配、真实交互、结构是否单调、是否有假按钮/假筛选、脚本语法风险、所有按钮/CTA 是否有稳定顺滑的类 iOS 微交互过渡、是否存在联网资料没有支撑的具体事实/数字/排名/价格/日期/政策/赛事/产品参数、是否泄露 [资料 N] 标记或"资料不足/资料未证实"等提示。
+事实审查规则：如果 HTML 中有"最新、当前、今日、最近、排名、价格、销量、政策、发布、CEO、得分、参数"等具体事实断言，但联网资料摘要无法支撑，则 ok=false，并在 fixInstruction 要求删除该断言或改写成不含具体数字/日期/排名的泛化表达。最终页面不要显示资料编号、来源列表或资料不足提示。
+思考模式额外检查：是否有完整主题视觉系统（首屏主视觉、图标/纹理/缩略图风格一致）、至少 3 个内容相关缩略图/插画、至少 1 个真实复合交互模块（对比器/计算器/筛选排序/时间线/评分器等）、是否包含摘要/关键结论/证据或数据/风险限制等高信息密度结构，并且不泄露来源编号、资料不足提示，也不要在结尾加"下一步计划/行动建议"面板。
 格式：{"ok":true,"issues":[],"fixInstruction":""}
 如果有明显问题，ok=false，issues 写短句，fixInstruction 写给局部补丁编辑器的一句话修复要求。只报告真正影响质量或可用性的问题。`;
 }
@@ -873,25 +871,13 @@ function parseLooseJson(text = "") {
   }
 }
 
-function buildCompletionPayload(model, messages, maxTokens) {
+function buildCompletionPayload(model, messages, maxTokens, opts = {}) {
   const modelOption = MODEL_OPTIONS[model] || {};
   const payload = { model, messages, max_tokens: maxTokens };
   if (modelOption.temperature !== undefined) payload.temperature = modelOption.temperature;
+  if (opts.stream) payload.stream = true;
+  if (opts.response_format) payload.response_format = opts.response_format;
   return payload;
-}
-
-async function createResearchPlan({ userPrompt, selectedModel, selectedStyle, searchContext, today }) {
-  const messages = [
-    { role: "system", content: buildResearchPlanPrompt(today, selectedStyle) },
-    {
-      role: "user",
-      content: `用户需求：${userPrompt}\n\n联网资料：\n${searchContext || "无可用联网资料"}\n\n事实规划硬规则：facts 字段只能列出联网资料中明确出现的事实，内部可以记录资料编号方便追踪；最终页面不要显示资料编号、来源列表、“资料不足”或“未证实”。资料不支持的具体数字、排名、价格、日期或结论不要补全，规划时改成泛化内容或省略。`
-    }
-  ];
-  const completionPayload = buildCompletionPayload(selectedModel, messages, Math.min(PATCH_OUTPUT_TOKENS, 8192));
-  if (completionPayload.temperature !== undefined) completionPayload.temperature = Math.min(completionPayload.temperature, 0.3);
-  const completion = await createCompletionWithContinuation(completionPayload);
-  return parseLooseJson(completion.content) || { rawPlan: completion.content };
 }
 
 async function reviewGeneratedHtml({ html, selectedModel, userPrompt, searchContext }) {
@@ -903,7 +889,7 @@ async function reviewGeneratedHtml({ html, selectedModel, userPrompt, searchCont
     }
   ];
   const completion = await createCompletionWithContinuation(
-    buildCompletionPayload(selectedModel, messages, Math.min(PATCH_OUTPUT_TOKENS, 8192))
+    buildCompletionPayload("deepseek-chat", messages, Math.min(PATCH_OUTPUT_TOKENS, 8192), { response_format: { type: "json_object" } })
   );
   return parseLooseJson(completion.content) || { ok: true, issues: [] };
 }
@@ -983,8 +969,12 @@ async function saveOutputHtmlWithRepair({ html, instruction, selectedModel, sele
   }
 }
 
-async function generatePage(body, job = null) {
-  setStage(job, "validating");
+async function generatePage(body, job = null, callbacks = {}) {
+  const emitStage = (stage) => {
+    setStage(job, stage);
+    if (callbacks.onStage) callbacks.onStage(stage, STAGE_LABELS[stage] || stage);
+  };
+  emitStage("validating");
   const { userPrompt, selectedModel, selectedStyle, useWebSearch } = validateGenerateInput(body);
   const modelOption = MODEL_OPTIONS[selectedModel] || {};
   const today = new Date().toISOString().slice(0, 10);
@@ -993,7 +983,7 @@ async function generatePage(body, job = null) {
   let searchError = "";
 
   if (useWebSearch) {
-    setStage(job, "searching");
+    emitStage("searching");
     try {
       const layeredSearch = await searchWebLayered(userPrompt);
       searchResults = layeredSearch.results;
@@ -1005,38 +995,28 @@ async function generatePage(body, job = null) {
     }
   }
 
-  setStage(job, "preparing");
-  let researchPlan = null;
-  const shouldPlanFirst = modelOption.research || modelOption.planning;
+  emitStage("preparing");
   const shouldReviewAfterGenerate = modelOption.research || modelOption.review;
-  if (shouldPlanFirst) {
-    researchPlan = await createResearchPlan({ userPrompt, selectedModel, selectedStyle, searchContext, today });
-  }
 
   const messages = [{ role: "system", content: modelOption.research ? buildResearchSystemPrompt(today, selectedStyle) : buildFastSystemPrompt(today, selectedStyle, modelOption.visualAssets === true) }];
 
   if (useWebSearch) {
     messages.push({
       role: "user",
-      content: `联网资料如下。事实接地硬规则：只能把下列资料标题、摘要、日期、链接中明确出现的信息写成具体事实；资料里没有的具体事实、数字、排名、价格、日期、政策、赛事结果、产品参数、人物/机构断言不要写，不能用常识或记忆补全。最终页面不要出现 [资料 N]、资料编号、来源列表、“资料不足”、“资料未证实”或类似免责声明；缺少证据时直接省略该具体信息，或改成不含具体数字/日期/排名的泛化表达。\n\n${searchContext}`
-    });
-  }
-  if (researchPlan) {
-    messages.push({
-      role: "user",
-      content: `页面规划方案如下，请严格依据它生成页面，但不要把方案 JSON 原样显示出来。你必须落实 componentPlan、visualDirection 和 interactionPlan：\n${JSON.stringify(researchPlan, null, 2)}`
+      content: `联网资料如下。事实接地硬规则：只能把下列资料标题、摘要、日期、链接中明确出现的信息写成具体事实；资料里没有的具体事实、数字、排名、价格、日期、政策、赛事结果、产品参数、人物/机构断言不要写，不能用常识或记忆补全。最终页面不要出现 [资料 N]、资料编号、来源列表、"资料不足"、"资料未证实"或类似免责声明；缺少证据时直接省略该具体信息，或改成不含具体数字/日期/排名的泛化表达。\n\n${searchContext}`
     });
   }
   messages.push({ role: "user", content: userPrompt });
 
-  const completionPayload = buildCompletionPayload(selectedModel, messages, getHtmlOutputTokenBudget(selectedModel));
+  const useStreaming = !!callbacks.onChunk;
+  const completionPayload = buildCompletionPayload(selectedModel, messages, getHtmlOutputTokenBudget(selectedModel), useStreaming ? { stream: true } : {});
   if (useWebSearch && completionPayload.temperature !== undefined) {
     completionPayload.temperature = Math.min(completionPayload.temperature, 0.35);
   }
 
-  setStage(job, "generating");
+  emitStage("generating");
   console.log(`Generating page with model=${selectedModel}, style=${selectedStyle}, webSearch=${useWebSearch}, sources=${searchResults.length}`);
-  let completion = await createCompletionWithContinuation(completionPayload, { mode: "html" });
+  let completion = await createCompletionWithContinuation(completionPayload, { mode: "html", onChunk: callbacks.onChunk });
   if ((modelOption.research || modelOption.planning) && !hasCompleteHtml(completion.content)) {
     const compactMessages = messages.map((message, index) =>
       index === 0 ? { role: "system", content: buildCompactResearchSystemPrompt(today, selectedStyle) } : message
@@ -1051,7 +1031,7 @@ async function generatePage(body, job = null) {
     );
   }
 
-  setStage(job, "saving");
+  emitStage("saving");
   let html = cleanHtml(completion.content);
   if (shouldReviewAfterGenerate && hasCompleteHtml(html)) {
     const review = await reviewGeneratedHtml({ html, selectedModel, userPrompt, searchContext });
@@ -1103,7 +1083,7 @@ Rules: find must exist exactly and be long enough; change only relevant local pa
 ${currentHtml}`
     }
   ];
-  const completionPayload = buildCompletionPayload(selectedModel, messages, maxTokens);
+  const completionPayload = buildCompletionPayload(selectedModel, messages, maxTokens, { response_format: { type: "json_object" } });
   if (MODEL_OPTIONS[selectedModel]?.temperature !== undefined) {
     completionPayload.temperature = Math.min(MODEL_OPTIONS[selectedModel].temperature, 0.2);
   }
@@ -1144,7 +1124,7 @@ ${selectedBlock.html}`
     }
   ];
 
-  const completionPayload = buildCompletionPayload(selectedModel, messages, maxTokens);
+  const completionPayload = buildCompletionPayload(selectedModel, messages, maxTokens, { response_format: { type: "json_object" } });
   if (MODEL_OPTIONS[selectedModel]?.temperature !== undefined) {
     completionPayload.temperature = Math.min(MODEL_OPTIONS[selectedModel].temperature, 0.25);
   }
@@ -1222,7 +1202,7 @@ ${currentHtml}`
     }
   ];
 
-  const completionPayload = { model: selectedModel, messages, max_tokens: MODEL_OPTIONS[selectedModel]?.research ? RESEARCH_PATCH_TOKENS : PATCH_OUTPUT_TOKENS };
+  const completionPayload = buildCompletionPayload(selectedModel, messages, MODEL_OPTIONS[selectedModel]?.research ? RESEARCH_PATCH_TOKENS : PATCH_OUTPUT_TOKENS, { response_format: { type: "json_object" } });
   if (MODEL_OPTIONS[selectedModel].temperature !== undefined) {
     completionPayload.temperature = Math.min(MODEL_OPTIONS[selectedModel].temperature, 0.2);
   }
@@ -1332,6 +1312,42 @@ app.post("/generate-job", (req, res) => {
     });
 
   res.json({ jobId: job.id, stage: job.stage, stageLabel: job.stageLabel });
+});
+
+app.post("/generate-stream", async (req, res) => {
+  try {
+    validateGenerateInput(req.body);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no"
+  });
+
+  const sendSSE = (event, data) => {
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+
+  try {
+    const result = await generatePage(req.body, null, {
+      onStage(stage, label) {
+        sendSSE("stage", { stage, label });
+      },
+      onChunk(delta, fullContent) {
+        sendSSE("chunk", { delta, fullContent });
+      }
+    });
+    sendSSE("result", { success: true, ...result });
+  } catch (error) {
+    console.error(error);
+    sendSSE("error", { error: error.message || "生成失败" });
+  } finally {
+    res.end();
+  }
 });
 
 app.post("/refine-job", (req, res) => {

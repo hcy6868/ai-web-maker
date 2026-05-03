@@ -19,32 +19,212 @@
       margin: 0;
       min-height: 100vh;
       padding: 36px;
+      background: #f6f8fb;
+      color: #111827;
+      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: -60px;
+      z-index: 0;
+      pointer-events: none;
       background:
         radial-gradient(ellipse at 18% 108%, rgba(124, 58, 237, 0.13), transparent 42%),
         radial-gradient(ellipse at 88% 96%, rgba(6, 182, 212, 0.12), transparent 38%),
         linear-gradient(0deg, rgba(255, 255, 255, 0.68), rgba(246, 248, 251, 0) 42%),
         radial-gradient(ellipse at 18% -8%, rgba(124, 58, 237, 0.13), transparent 42%),
         radial-gradient(ellipse at 88% 4%, rgba(6, 182, 212, 0.12), transparent 38%),
-        linear-gradient(180deg, rgba(255, 255, 255, 0.68), rgba(246, 248, 251, 0) 42%),
-        #f6f8fb;
-      color: #111827;
-      font-family: Arial, "Microsoft YaHei", sans-serif;
+        linear-gradient(180deg, rgba(255, 255, 255, 0.68), rgba(246, 248, 251, 0) 42%);
+      animation: bgBreathe 18s ease-in-out infinite;
     }
-    .container { max-width: 1200px; margin: auto; }
+    @keyframes bgBreathe {
+      0%, 100% { transform: scale(1) translate(0, 0); opacity: 0.8; }
+      33% { transform: scale(1.05) translate(12px, -10px); opacity: 1; }
+      66% { transform: scale(0.97) translate(-6px, 14px); opacity: 0.75; }
+    }
+    .container { max-width: 1200px; margin: auto; perspective: 1200px; position: relative; z-index: 3; }
+    .dark-mode-btn {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 300;
+      width: 44px;
+      height: 44px;
+      border: 1px solid rgba(15,23,42,0.08);
+      border-radius: 14px;
+      background: rgba(255,255,255,0.58);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      cursor: pointer;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: calc(0px + var(--sx,0px)) calc(2px + var(--sy,0px)) 12px rgba(15,23,42,0.1);
+      transition: color 0.5s, background 0.5s, box-shadow 0.5s, border-color 0.5s;
+    }
+    .dark-mode-btn:hover { color: #f59e0b; border-color: rgba(245,158,11,0.25); }
+    .dark-mode-btn svg { width: 22px; height: 22px; display: block; }
+    .dark-mode-btn .core { fill: currentColor; transition: fill 0.5s; }
+    .dark-mode-btn .ray {
+      fill: currentColor;
+      transform-origin: 20px 20px;
+      transform: rotate(var(--rot, 0deg)) scaleY(0);
+      transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .dark-mode-btn.is-sun { color: #f59e0b; border-color: rgba(245,158,11,0.18); }
+    .dark-mode-btn.is-sun .ray {
+      transform: rotate(var(--rot, 0deg)) scaleY(1);
+    }
+    .dark-mode-btn .ray:nth-child(2) { transition-delay: 0.00s; }
+    .dark-mode-btn .ray:nth-child(3) { transition-delay: 0.04s; }
+    .dark-mode-btn .ray:nth-child(4) { transition-delay: 0.08s; }
+    .dark-mode-btn .ray:nth-child(5) { transition-delay: 0.12s; }
+    .dark-mode-btn .ray:nth-child(6) { transition-delay: 0.16s; }
+    .dark-mode-btn .ray:nth-child(7) { transition-delay: 0.20s; }
+    .dark-mode-btn .ray:nth-child(8) { transition-delay: 0.24s; }
+    .dark-mode-btn .ray:nth-child(9) { transition-delay: 0.28s; }
+    .dark-mode-btn.is-sun .ray:nth-child(2) { transition-delay: 0.28s; }
+    .dark-mode-btn.is-sun .ray:nth-child(3) { transition-delay: 0.24s; }
+    .dark-mode-btn.is-sun .ray:nth-child(4) { transition-delay: 0.20s; }
+    .dark-mode-btn.is-sun .ray:nth-child(5) { transition-delay: 0.16s; }
+    .dark-mode-btn.is-sun .ray:nth-child(6) { transition-delay: 0.12s; }
+    .dark-mode-btn.is-sun .ray:nth-child(7) { transition-delay: 0.08s; }
+    .dark-mode-btn.is-sun .ray:nth-child(8) { transition-delay: 0.04s; }
+    .dark-mode-btn.is-sun .ray:nth-child(9) { transition-delay: 0.00s; }
+
+    /* —— 暗色模式 —— */
+    #darkOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: #0f172a;
+      clip-path: circle(0 at 50vw 50vh);
+    }
+    #darkOverlay.is-expanding {
+      transition: clip-path 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    html.dark body { color: #e2e8f0; }
+    html.dark .panel {
+      background: rgba(30, 41, 59, 0.78);
+      border-color: rgba(255, 255, 255, 0.10);
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.18);
+    }
+    html.dark .subtitle, html.dark .examples, html.dark .history-empty, html.dark .history-meta { color: #94a3b8; }
+    html.dark textarea, html.dark .select-trigger {
+      background: rgba(51, 65, 85, 0.75);
+      border-color: rgba(255, 255, 255, 0.10);
+      color: #e2e8f0;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+    html.dark textarea:focus, html.dark .select-trigger:focus {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: #a78bfa;
+    }
+    html.dark .select-menu {
+      background: #1e293b;
+      border-color: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+    html.dark .select-option { background: #1e293b; color: #e2e8f0; }
+    html.dark .select-option:hover, html.dark .select-option.is-active { background: #334155; }
+    html.dark .preview-canvas {
+      background: rgba(30, 41, 59, 0.7);
+      border-color: rgba(255, 255, 255, 0.10);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+    }
+    html.dark .preview-toolbar {
+      background: rgba(30, 41, 59, 0.8);
+      border-color: rgba(255, 255, 255, 0.08);
+      color: #94a3b8;
+    }
+    html.dark .preview-stage { background: #1e293b; }
+    html.dark .preview-address { background: rgba(255, 255, 255, 0.08); color: #94a3b8; }
+    html.dark iframe {
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+    }
+    html.dark .progress-panel, html.dark .block-editor, html.dark .refine-panel, html.dark .sources {
+      background: rgba(30, 41, 59, 0.65);
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    }
+    html.dark .progress-text { color: #cbd5e1; }
+    html.dark .progress-track { background: #334155; }
+    html.dark .ghost-btn, html.dark .link-btn {
+      background: rgba(51, 65, 85, 0.7);
+      color: #93c5fd;
+      border-color: rgba(147, 197, 253, 0.2);
+    }
+    html.dark .small-btn:not(.ghost-btn):not(.link-btn) {
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+    html.dark .primary-btn {
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+    }
+    html.dark .block-chip { background: rgba(59, 130, 246, 0.2); border-color: rgba(147, 197, 253, 0.25); color: #93c5fd; }
+    html.dark .block-chip.is-active { background: #3b82f6; color: #fff; }
+    html.dark .refine-mode-status { background: rgba(124, 58, 237, 0.15); border-color: rgba(167, 139, 250, 0.25); color: #a78bfa; }
+    html.dark .refine-mode-status.is-block { background: rgba(124, 58, 237, 0.2); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4); }
+    html.dark .history-count { background: rgba(59, 130, 246, 0.25); color: #93c5fd; }
+    html.dark .sources { background: rgba(59, 130, 246, 0.12); border-color: rgba(147, 197, 253, 0.15); }
+    html.dark .sources-toggle { color: #e2e8f0; }
+    html.dark .loading { color: #94a3b8; }
+    html.dark .error { color: #fca5a5; }
+    html.dark .dark-mode-btn {
+      background: rgba(30, 41, 59, 0.75);
+      border-color: rgba(255, 255, 255, 0.10);
+      color: #94a3b8;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    html.dark .dark-mode-btn.is-sun { color: #f59e0b; border-color: rgba(245, 158, 11, 0.3); background: rgba(30, 41, 59, 0.85); }
+    html.dark .dark-mode-btn:hover { color: #fbbf24; }
+    html.dark .search-row { color: #cbd5e1; }
+    html.dark .block-status { color: #94a3b8; }
+    html.dark .source-item { color: #94a3b8; }
+    html.dark textarea::placeholder, html.dark .select-trigger::placeholder { color: #94a3b8; }
+    html.dark .history-item {
+      background: rgba(51, 65, 85, 0.6);
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 4px 13px rgba(0, 0, 0, 0.3);
+    }
+    html.dark .history-item:hover {
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+    }
+    html.dark .history-title { color: #f1f5f9; }
+    html.dark .history-meta { color: #94a3b8; }
+    .history-list::-webkit-scrollbar { width: 6px; }
+    .history-list::-webkit-scrollbar-track { background: transparent; }
+    .history-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 3px; }
+    html.dark .history-list::-webkit-scrollbar-track { background: transparent; }
+    html.dark .history-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+    html.dark .history-list { scrollbar-color: rgba(255,255,255,0.15) transparent; }
     .title { text-align: center; margin-bottom: 28px; }
-    h1 { margin: 0 0 10px; font-size: 42px; }
+    .title-icon {
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 12px;
+      margin-top: -6px;
+    }
+    h1 { margin: 0 0 10px; font-size: 42px; font-weight: 800; letter-spacing: -0.03em; background: linear-gradient(var(--title-angle, 135deg), #7c3aed 0%, #06b6d4 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; transition: --title-angle 0.12s linear; }
     .subtitle, .examples, .history-empty, .history-meta { color: #6b7280; }
     .panel {
       position: relative;
-      background: rgba(255, 255, 255, 0.88);
-      border: 1px solid #e6eaf0;
-      border-radius: 20px;
-      padding: 24px;
-      backdrop-filter: blur(10px);
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+      background: rgba(255, 255, 255, 0.58);
+      border: 1px solid rgba(15, 23, 42, 0.07);
+      border-radius: 28px;
+      padding: 36px;
+      backdrop-filter: blur(36px) saturate(1.4);
+      -webkit-backdrop-filter: blur(36px) saturate(1.4);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(8px + var(--sy, 0px)) 40px rgba(15, 23, 42, 0.14), calc(0px + var(--sx, 0px)) calc(2px + var(--sy, 0px)) 4px rgba(15, 23, 42, 0.08);
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform;
     }
-    .generator-panel { z-index: 5; }
-    .result, .history { z-index: 1; }
+    .generator-panel { z-index: 6; }
+    .result, .history { z-index: 2; }
     textarea, .select-trigger {
       width: 100%;
       border: 1px solid #d5dde8;
@@ -52,7 +232,7 @@
       border-radius: 14px;
       background: rgba(255, 255, 255, 0.96);
       color: #111;
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(6px + var(--sy, 0px)) 18px rgba(15, 23, 42, 0.14);
     }
     textarea {
       height: 150px;
@@ -67,12 +247,14 @@
         transform var(--duration-base) var(--ease-ios);
     }
     textarea:focus {
-      border-color: #38bdf8;
+      border-color: #7c3aed;
       background: #fff;
-      box-shadow:
-        0 0 0 1px rgba(56, 189, 248, 0.6),
-        0 6px 18px rgba(15, 23, 42, 0.14);
-      transform: translateY(-1px);
+      box-shadow: none;
+    }
+    .select-trigger:focus {
+      border-color: #7c3aed;
+      background: #fff;
+      box-shadow: none;
     }
     .select-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
     .custom-select { position: relative; z-index: 1; }
@@ -101,7 +283,7 @@
       border: 1px solid rgba(15, 23, 42, 0.12);
       border-radius: 14px;
       background: #fff;
-      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(10px + var(--sy, 0px)) 26px rgba(15, 23, 42, 0.16);
       opacity: 0;
       transform: translateY(-10px) scale(0.985);
       transform-origin: top;
@@ -169,7 +351,7 @@
       font-size: 18px;
       font-weight: bold;
       background: linear-gradient(135deg, #7c3aed, #06b6d4);
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(6px + var(--sy, 0px)) 18px rgba(15, 23, 42, 0.16);
     }
     .small-btn, .link-btn {
       width: auto;
@@ -179,7 +361,7 @@
       font-size: 14px;
       font-weight: 700;
       background: linear-gradient(135deg, #7c3aed, #06b6d4);
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.12);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(4px + var(--sy, 0px)) 13px rgba(15, 23, 42, 0.12);
     }
     .ghost-btn, .link-btn {
       background: #fff;
@@ -197,7 +379,7 @@
       border: 1px solid #e6eaf0;
       border-radius: 14px;
       background: #fff;
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(4px + var(--sy, 0px)) 13px rgba(15, 23, 42, 0.08);
       opacity: 0;
       transform: translateY(-8px) scale(0.99);
       transition:
@@ -234,7 +416,7 @@
     }
     .error { display: none; margin-top: 16px; color: #b91c1c; }
     .result { display: none; margin-top: 26px; }
-    .result.is-visible { animation: panelIn var(--duration-slow) var(--ease-ios-soft) both; }
+    .result.is-visible { animation: panelIn var(--duration-slow) var(--ease-ios-soft); }
     .result-header, .history-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
     .result-actions, .history-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
     .preview-canvas {
@@ -244,7 +426,7 @@
       background:
         linear-gradient(135deg, rgba(15, 23, 42, 0.05), rgba(255, 255, 255, 0.35)),
         #eef3f8;
-      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(14px + var(--sy, 0px)) 36px rgba(15, 23, 42, 0.16);
     }
     .preview-toolbar {
       display: flex;
@@ -268,6 +450,32 @@
     .preview-dots span:nth-child(1) { background: #fb7185; }
     .preview-dots span:nth-child(2) { background: #fbbf24; }
     .preview-dots span:nth-child(3) { background: #34d399; }
+    .preview-address {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.7);
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+    .preview-lock { font-size: 10px; opacity: 0.7; }
+    .preview-address {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.7);
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+    .preview-lock { font-size: 10px; opacity: 0.7; }
     .preview-stage {
       padding: 16px;
       background:
@@ -280,9 +488,9 @@
       width: 100%;
       height: 560px;
       border: 1px solid #e6eaf0;
-      border-radius: 12px;
+      border-radius: 14px;
       background: #fff;
-      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(8px + var(--sy, 0px)) 22px rgba(15, 23, 42, 0.12);
     }
     .block-editor {
       margin: 14px 0 0;
@@ -290,7 +498,7 @@
       border: 1px solid #e6eaf0;
       border-radius: 14px;
       background: #fff;
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(4px + var(--sy, 0px)) 13px rgba(15, 23, 42, 0.08);
     }
     .block-editor-head {
       display: flex;
@@ -354,7 +562,7 @@
       border: 1px solid #e6eaf0;
       border-radius: 14px;
       background: #fff;
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(4px + var(--sy, 0px)) 13px rgba(15, 23, 42, 0.08);
     }
     .refine-panel textarea {
       min-height: 78px;
@@ -362,7 +570,7 @@
       padding: 12px 14px;
       font-size: 14px;
       line-height: 1.55;
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.1);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(4px + var(--sy, 0px)) 13px rgba(15, 23, 42, 0.1);
     }
     .refine-mode-status {
       display: inline-flex;
@@ -375,7 +583,7 @@
       color: #0f75bc;
       font-size: 13px;
       font-weight: 800;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(4px + var(--sy, 0px)) 12px rgba(15, 23, 42, 0.06);
       will-change: transform, opacity;
       transition:
         background-color var(--duration-base) var(--ease-ios),
@@ -389,7 +597,7 @@
       border-color: rgba(124, 58, 237, 0.28);
       background: rgba(124, 58, 237, 0.08);
       color: #6d28d9;
-      box-shadow: 0 8px 20px rgba(124, 58, 237, 0.12);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(8px + var(--sy, 0px)) 20px rgba(124, 58, 237, 0.12);
       transform: translateY(-1px) scale(1.015);
     }
     .refine-mode-status.is-switching {
@@ -429,7 +637,7 @@
       background: #f8fbff;
       font-size: 14px;
       line-height: 1.6;
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.08);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(4px + var(--sy, 0px)) 13px rgba(15, 23, 42, 0.08);
     }
     .sources-toggle {
       width: 100%;
@@ -491,7 +699,7 @@
       opacity: 1;
     }
     .history-body-inner { overflow: hidden; }
-    .history-list { display: grid; gap: 8px; max-height: 260px; overflow: auto; padding-right: 2px; }
+    .history-list { display: grid; gap: 8px; max-height: 260px; overflow: auto; padding-right: 2px; scrollbar-width: thin; scrollbar-color: rgba(0,0,0,0.15) transparent; }
     .history-item {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -501,7 +709,7 @@
       border: 1px solid #e6eaf0;
       border-radius: 14px;
       background: #fff;
-      box-shadow: 0 4px 13px rgba(15, 23, 42, 0.07);
+      box-shadow: calc(0px + var(--sx, 0px)) calc(4px + var(--sy, 0px)) 13px rgba(15, 23, 42, 0.07);
       transform-origin: top;
       animation: historyIn var(--duration-slow) var(--ease-ios-soft) both;
       transition:
@@ -513,7 +721,7 @@
         box-shadow var(--duration-base) var(--ease-ios);
       will-change: transform, opacity;
     }
-    .history-item:hover { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(15, 23, 42, 0.1); }
+    .history-item:hover { transform: translateY(-1px); box-shadow: calc(0px + var(--sx, 0px)) calc(8px + var(--sy, 0px)) 22px rgba(15, 23, 42, 0.1); }
     .history-item.is-removing { max-height: 0; margin: 0; padding-top: 0; padding-bottom: 0; opacity: 0; transform: translateY(-10px) scale(0.985); overflow: hidden; }
     .history-title { overflow: hidden; color: #111827; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
     .history-meta { margin-top: 4px; font-size: 12px; }
@@ -521,6 +729,23 @@
     @keyframes progressSheen { from { transform: translate3d(-120%, 0, 0); } to { transform: translate3d(260%, 0, 0); } }
     @keyframes historyIn { from { opacity: 0; transform: translateY(12px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
     @keyframes panelIn { from { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(4px); } to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
+    #cursorGlow {
+      position: fixed;
+      z-index: 0;
+      pointer-events: none;
+      width: 480px;
+      height: 480px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, rgba(124,58,237,0.10) 0%, rgba(6,182,212,0.05) 28%, transparent 58%);
+      transform: translate(-50%, -50%);
+      will-change: left, top;
+      opacity: 0;
+      transition: opacity 0.8s var(--ease-ios);
+    }
+    #cursorGlow.is-visible { opacity: 1; }
+    html.dark #cursorGlow {
+      background: radial-gradient(circle at center, rgba(167,139,250,0.13) 0%, rgba(6,182,212,0.07) 28%, transparent 58%);
+    }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       *, *::before, *::after {
@@ -542,13 +767,26 @@
   </style>
 </head>
 <body>
+  <button id="darkModeToggle" class="dark-mode-btn" aria-label="切换暗色模式">
+    <svg viewBox="0 0 40 40">
+      <circle cx="20" cy="20" r="9" class="core"/>
+      <rect x="18.5" y="3" width="3" height="9" rx="1.5" class="ray" style="--rot:0deg;--d:0"/>
+      <rect x="18.5" y="3" width="3" height="9" rx="1.5" class="ray" style="--rot:45deg;--d:1"/>
+      <rect x="18.5" y="3" width="3" height="9" rx="1.5" class="ray" style="--rot:90deg;--d:2"/>
+      <rect x="18.5" y="3" width="3" height="9" rx="1.5" class="ray" style="--rot:135deg;--d:3"/>
+      <rect x="18.5" y="3" width="3" height="9" rx="1.5" class="ray" style="--rot:180deg;--d:4"/>
+      <rect x="18.5" y="3" width="3" height="9" rx="1.5" class="ray" style="--rot:225deg;--d:5"/>
+      <rect x="18.5" y="3" width="3" height="9" rx="1.5" class="ray" style="--rot:270deg;--d:6"/>
+      <rect x="18.5" y="3" width="3" height="9" rx="1.5" class="ray" style="--rot:315deg;--d:7"/>
+    </svg>
+  </button>
   <div class="container">
     <div class="title">
-      <h1>AI 网页生成器</h1>
+      <h1><svg class="title-icon" width="36" height="36" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="10" fill="url(#tg)"/><defs><linearGradient id="tg" x1="0" y1="0" x2="36" y2="36"><stop stop-color="#7c3aed"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><path d="M18 8l2.5 7.5L28 18l-7.5 2.5L18 28l-2.5-7.5L8 18l7.5-2.5L18 8z" fill="#fff" opacity="0.9"/></svg>AI 网页生成器</h1>
       <div class="subtitle">输入一句需求，直接生成一个能打开、能预览、能发布的网页。</div>
     </div>
 
-    <div class="panel generator-panel">
+    <div class="panel generator-panel" data-parallax="1.0">
       <textarea id="prompt" placeholder="例如：做一个 2026 年最新手机销量榜网页，包含榜单卡片、数据来源、交互筛选和现代科技风视觉"></textarea>
 
       <div class="select-row">
@@ -602,7 +840,7 @@
       <div class="examples">示例：做一个最新 AI 工具榜 / 做一个今天赛事战报页 / 做一个实时产品价格对比页 / 做一个新政策解读网页</div>
     </div>
 
-    <div class="panel result" id="result">
+    <div class="panel result" id="result" data-parallax="0.5">
       <div class="result-header">
         <div>
           <strong>生成结果</strong>
@@ -614,11 +852,12 @@
           <button id="deployBtn" class="small-btn" type="button" style="display:none;">发布网页</button>
         </div>
       </div>
-      <div id="deployResult" style="margin-bottom:12px;color:#0f75bc;"></div>
+      <div id="deployResult" style="display:none;margin-bottom:12px;color:#6b7280;font-size:13px;"></div>
       <div class="preview-canvas">
         <div class="preview-toolbar">
           <div class="preview-dots"><span></span><span></span><span></span></div>
-          <span>PREVIEW CANVAS</span>
+          <div class="preview-address"><span class="preview-lock">🔒</span><span>preview.example.com</span></div>
+          <span>PREVIEW</span>
         </div>
         <div class="preview-stage">
           <iframe id="preview"></iframe>
@@ -654,7 +893,7 @@
       </div>
     </div>
 
-    <div class="panel history" id="historyPanel">
+    <div class="panel history" id="historyPanel" data-parallax="0.25">
       <div class="history-head">
         <div class="history-title-row">
           <strong>历史记录</strong>
@@ -672,6 +911,8 @@
       </div>
     </div>
   </div>
+
+  <div id="cursorGlow"></div>
 
   <script>
     const HISTORY_KEY = "ai-web-maker-history-v1";
@@ -755,6 +996,10 @@
     const blockList = $("blockList");
     const deployResult = $("deployResult");
     const modelUsed = $("modelUsed");
+    function setDeployMessage(msg) {
+      if (msg) { deployResult.textContent = msg; deployResult.style.display = "block"; }
+      else { deployResult.textContent = ""; deployResult.style.display = "none"; }
+    }
     const sources = $("sources");
     const sourcesToggle = $("sourcesToggle");
     const sourceList = $("sourceList");
@@ -1148,7 +1393,7 @@
         .__ai_editor_focus_done {
           outline-color: #06b6d4 !important;
           outline-offset: 8px !important;
-          box-shadow: 0 0 0 10px rgba(6, 182, 212, 0.12), 0 18px 44px rgba(15, 23, 42, 0.16) !important;
+          box-shadow: 0 0 0 10px rgba(6, 182, 212, 0.12), calc(0px + var(--sx, 0px)) calc(18px + var(--sy, 0px)) 44px rgba(15, 23, 42, 0.16) !important;
           transform: translateY(-2px);
         }
       `;
@@ -1266,7 +1511,7 @@
       restorePreviewScroll(scroll);
       await persistCurrentHtml();
       restorePreviewScroll(scroll);
-      deployResult.textContent = message;
+      setDeployMessage(message);
     }
     async function persistCurrentHtml() {
       const data = await fetchJson("/save-html", {
@@ -1288,14 +1533,14 @@
       deployBtn.style.display = "inline-block";
       renderBlockEditor();
       await persistCurrentHtml();
-      deployResult.textContent = message;
+      setDeployMessage(message);
     }
     async function manageSelectedBlock(action) {
-      if (!currentHtml) return deployResult.textContent = "还没有可管理的网页。";
+      if (!currentHtml) return setDeployMessage("还没有可管理的网页。");
       const liveDoc = preview.contentDocument;
       const doc = liveDoc || parseCurrentHtml();
       const element = getSelectedElement(doc);
-      if (!element || element === doc.body) return deployResult.textContent = "先选择一个具体区块。";
+      if (!element || element === doc.body) return setDeployMessage("先选择一个具体区块。");
       const siblingElements = () => Array.from(element.parentElement.children).filter((item) => !["SCRIPT", "STYLE"].includes(item.tagName));
       const siblings = siblingElements();
       const index = siblings.indexOf(element);
@@ -1306,7 +1551,7 @@
         return applyManagedDoc(doc, "已删除选中区块。");
       }
       if (action === "up") {
-        if (index <= 0) return deployResult.textContent = "这个区块已经在最上面。";
+        if (index <= 0) return setDeployMessage("这个区块已经在最上面。");
         if (liveDoc) {
           await animateBlockSwap(element, siblings[index - 1], () => element.parentElement.insertBefore(element, siblings[index - 1]));
           setSelectedBlockFromElement(element);
@@ -1317,7 +1562,7 @@
         return applyManagedDoc(doc, "已上移选中区块。");
       }
       if (action === "down") {
-        if (index === -1 || index >= siblings.length - 1) return deployResult.textContent = "这个区块已经在最下面。";
+        if (index === -1 || index >= siblings.length - 1) return setDeployMessage("这个区块已经在最下面。");
         if (liveDoc) {
           await animateBlockSwap(element, siblings[index + 1], () => element.parentElement.insertBefore(siblings[index + 1], element));
           setSelectedBlockFromElement(element);
@@ -1332,7 +1577,7 @@
       try {
         await manageSelectedBlock(action);
       } catch (err) {
-        deployResult.textContent = err.message || "区块操作失败。";
+        setDeployMessage(err.message || "区块操作失败。");
       }
     }
 
@@ -1353,7 +1598,7 @@
       }
       saveBtn.style.display = "inline-block";
       deployBtn.style.display = "inline-block";
-      modelUsed.textContent = resultData.modelLabel ? `实际调用：${resultData.modelLabel} (${resultData.modelUsed})` : "";
+      modelUsed.textContent = "";
       renderSources(currentSearchResults);
       renderBlockEditor();
       result.style.display = "block";
@@ -1452,8 +1697,8 @@
       openLink.href = createBlobUrl(currentHtml);
       saveBtn.style.display = "inline-block";
       deployBtn.style.display = item.filename ? "inline-block" : "none";
-      modelUsed.textContent = item.modelLabel ? `实际调用：${item.modelLabel} (${item.modelUsed})` : "";
-      deployResult.textContent = "已从历史记录恢复。";
+      modelUsed.textContent = "";
+      setDeployMessage("");
       renderSources(currentSearchResults);
       renderBlockEditor();
       result.style.display = "block";
@@ -1476,7 +1721,7 @@
       saveBtn.style.display = "none";
       deployBtn.style.display = "none";
       modelUsed.textContent = "";
-      deployResult.textContent = "";
+      setDeployMessage("");
       renderSources([]);
       renderBlockEditor();
       result.classList.remove("is-visible");
@@ -1537,45 +1782,131 @@
       generateBtn.disabled = true;
       activeHistoryId = null;
       generateBtn.textContent = webSearch.checked ? "搜索并生成中..." : "生成中...";
-      loading.style.display = "block";
-      showProgress("正在创建生成任务...");
       errorBox.style.display = "none";
-      deployResult.textContent = "";
+      setDeployMessage("");
       result.style.display = "none";
       setBlockRefineMode(false);
 
+      // —— 按钮变身进度条动画 ——
+      let animDone = false;
+      let progressShown = false;
+      const btnRect = generateBtn.getBoundingClientRect();
+      const clone = generateBtn.cloneNode(true);
+      clone.style.cssText = `
+        position: fixed; z-index: 200; pointer-events: none;
+        top: ${btnRect.top}px; left: ${btnRect.left}px;
+        width: ${btnRect.width}px; height: ${btnRect.height}px;
+        border-radius: 14px; margin: 0;
+        transform-origin: left center;
+        overflow: hidden; white-space: nowrap;
+      `;
+      document.body.appendChild(clone);
+
+      progressPanel.style.display = "block";
+      progressPanel.style.visibility = "hidden";
+      const trackRect = progressBar.parentElement.getBoundingClientRect();
+      progressPanel.style.display = "";
+      progressPanel.style.visibility = "";
+
+      const dx = trackRect.left - btnRect.left;
+      const dy = trackRect.top - btnRect.top + (trackRect.height - btnRect.height) / 2;
+      const sx = trackRect.width / btnRect.width;
+      const sy = trackRect.height / btnRect.height;
+
+      const flyAnim = clone.animate([
+        { transform: "translate(0px, 0px) scale(1, 1)", borderRadius: "14px", opacity: "1", offset: 0 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, borderRadius: "999px", opacity: "0.85", offset: 0.4 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${sx * 0.04}, ${sy})`, borderRadius: "999px", opacity: "0.55", offset: 0.75 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${sx * 0.04}, ${sy})`, borderRadius: "999px", opacity: "0", offset: 1 }
+      ], {
+        duration: 900,
+        easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+        fill: "forwards"
+      });
+
+      const showTimer = setTimeout(() => {
+        if (animDone) return;
+        progressShown = true;
+        showProgress("正在创建生成任务...");
+      }, 180);
+
+      flyAnim.onfinish = () => {
+        clone.remove();
+        animDone = true;
+        if (!progressShown) showProgress("正在创建生成任务...");
+      };
+
       try {
-        const data = await fetchJson("/generate-job", {
+        const response = await fetch("/generate-stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ prompt, model: modelSelect.value, style: styleSelect.value, webSearch: webSearch.checked })
         });
-        setProgress(data.stageLabel || "正在创建生成任务...");
-        advanceVisualProgress(data.stage);
-        const resultData = await waitForGenerateJob(data.jobId);
 
-        showResultData(resultData);
-        if (resultData.searchError) deployResult.textContent = resultData.searchError;
-        saveHistoryItem({
-          id: `${Date.now()}-${resultData.filename}`,
-          prompt,
-          filename: resultData.filename,
-          url: resultData.url,
-          html: currentHtml,
-          modelUsed: resultData.modelUsed,
-          modelLabel: resultData.modelLabel,
-          style: styleSelect.value,
-          searchResults: resultData.searchResults || [],
-          createdAt: Date.now()
-        });
-        finishProgress("生成完成，正在展示预览...");
-        result.style.display = "block";
-        result.classList.add("is-visible");
+        if (!response.ok) {
+          const errData = await response.json().catch(() => ({}));
+          throw new Error(errData.error || `请求失败：${response.status}`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() || "";
+
+          for (const part of parts) {
+            const lines = part.split("\n");
+            let eventType = "message";
+            let dataStr = "";
+            for (const line of lines) {
+              if (line.startsWith("event: ")) eventType = line.slice(7);
+              else if (line.startsWith("data: ")) dataStr = line.slice(6);
+            }
+            if (!dataStr) continue;
+
+            let data;
+            try { data = JSON.parse(dataStr); } catch { continue; }
+
+            if (eventType === "stage") {
+              setProgress(data.label);
+              advanceVisualProgress(data.stage);
+            } else if (eventType === "result") {
+              showResultData(data);
+              saveHistoryItem({
+                id: `${Date.now()}-${data.filename}`,
+                prompt,
+                filename: data.filename,
+                url: data.url,
+                html: currentHtml,
+                modelUsed: data.modelUsed,
+                modelLabel: data.modelLabel,
+                style: styleSelect.value,
+                searchResults: data.searchResults || [],
+                createdAt: Date.now()
+              });
+              finishProgress("生成完成，正在展示预览...");
+              result.style.display = "block";
+              result.classList.add("is-visible");
+            } else if (eventType === "error") {
+              throw new Error(data.error || "生成失败");
+            }
+          }
+        }
       } catch (err) {
+        clearTimeout(showTimer);
+        if (!animDone) { clone.remove(); animDone = true; }
         finishProgress("生成失败，请查看错误信息。");
         errorBox.style.display = "block";
         errorBox.textContent = err.message;
       } finally {
+        clearTimeout(showTimer);
+        if (!animDone) { clone.remove(); }
         generateBtn.disabled = false;
         generateBtn.textContent = "生成网页";
         loading.style.display = "none";
@@ -1584,11 +1915,11 @@
 
     async function runRefine(instruction, historyLabel, selectedInfo = null) {
       if (!currentHtml) {
-        deployResult.textContent = "还没有可修改的网页。";
+        setDeployMessage("还没有可修改的网页。");
         return;
       }
       if (!instruction) {
-        deployResult.textContent = "先输入你想怎么修改当前网页。";
+        setDeployMessage("先输入你想怎么修改当前网页。");
         refineInput.focus();
         return;
       }
@@ -1605,7 +1936,7 @@
       loading.style.display = "block";
       showProgress("正在准备修改当前网页...");
       errorBox.style.display = "none";
-      deployResult.textContent = "";
+      setDeployMessage("");
 
       try {
         const data = await fetchJson("/refine-job", {
@@ -1695,7 +2026,7 @@
       const instruction = refineInput.value.trim();
       const selectedInfo = blockRefineMode ? getSelectedRefineInfo() : null;
       if (blockRefineMode && !selectedInfo) {
-        deployResult.textContent = "区块修改已开启，请先选择一个要修改的区块。";
+        setDeployMessage("区块修改已开启，请先选择一个要修改的区块。");
         return;
       }
       runRefine(instruction, blockRefineMode ? `区块修改：${instruction}` : instruction, selectedInfo);
@@ -1706,7 +2037,7 @@
         return;
       }
       if (!getSelectedRefineInfo()) {
-        deployResult.textContent = "先选择一个要修改的区块。";
+        setDeployMessage("先选择一个要修改的区块。");
         return;
       }
       setBlockRefineMode(true);
@@ -1715,13 +2046,13 @@
     clearHistoryBtn.addEventListener("click", () => { setHistory([]); retractHistoryItem(); });
     deployBtn.addEventListener("click", async () => {
       if (!currentFilename) {
-        deployResult.textContent = "还没有可部署的网页。";
+        setDeployMessage("还没有可部署的网页。");
         return;
       }
       const deployKey = window.prompt("请输入发布密钥");
       if (deployKey === null) return;
       if (deployKey.trim() !== "061118") {
-        deployResult.textContent = "发布密钥错误，无法发布网页。";
+        setDeployMessage("发布密钥错误，无法发布网页。");
         return;
       }
       deployBtn.disabled = true;
@@ -1732,9 +2063,9 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ filename: currentFilename })
         });
-        deployResult.innerHTML = `已发布：<a href="${data.deployUrl || data.siteUrl}" target="_blank" rel="noopener noreferrer">${data.deployUrl || data.siteUrl}</a>`;
+        deployResult.innerHTML = `已发布：<a href="${data.deployUrl || data.siteUrl}" target="_blank" rel="noopener noreferrer">${data.deployUrl || data.siteUrl}</a>`; deployResult.style.display = "block";
       } catch (err) {
-        deployResult.textContent = err.message;
+        setDeployMessage(err.message);
       } finally {
         deployBtn.disabled = false;
         deployBtn.textContent = "发布网页";
@@ -1743,6 +2074,150 @@
 
     reserveModeButtonWidths();
     renderHistory();
+
+    // —— 暗色模式切换（圆形扩散） ——
+    const darkToggle = document.getElementById("darkModeToggle");
+    const darkOverlay = document.createElement("div");
+    darkOverlay.id = "darkOverlay";
+    document.body.appendChild(darkOverlay);
+
+    let isDark = false;
+    let darkAnimating = false;
+
+    darkToggle.addEventListener("click", () => {
+      if (darkAnimating) return;
+      darkAnimating = true;
+
+      const btnRect = darkToggle.getBoundingClientRect();
+      const cx = btnRect.left + btnRect.width / 2;
+      const cy = btnRect.top + btnRect.height / 2;
+      isDark = !isDark;
+      darkToggle.classList.toggle("is-sun", isDark);
+
+      if (isDark) {
+        // Expand: circle grows, switch colors quickly
+        darkOverlay.classList.remove("is-expanding");
+        darkOverlay.style.clipPath = `circle(0 at ${cx}px ${cy}px)`;
+        darkOverlay.offsetHeight; // force layout
+        darkOverlay.classList.add("is-expanding");
+        darkOverlay.style.clipPath = `circle(150vmax at ${cx}px ${cy}px)`;
+        setTimeout(() => {
+          document.documentElement.classList.add("dark");
+          darkAnimating = false;
+        }, 180);
+      } else {
+        // Shrink: switch colors slowly, then circle shrinks back
+        setTimeout(() => {
+          document.documentElement.classList.remove("dark");
+        }, 250);
+        darkOverlay.classList.remove("is-expanding");
+        darkOverlay.style.clipPath = `circle(150vmax at ${cx}px ${cy}px)`;
+        darkOverlay.offsetHeight; // force layout
+        darkOverlay.classList.add("is-expanding");
+        darkOverlay.style.clipPath = `circle(0 at ${cx}px ${cy}px)`;
+        setTimeout(() => {
+          darkAnimating = false;
+        }, 750);
+      }
+    });
+
+    // —— 卡片 3D 倾斜（全屏感应，距离越近越强） ——
+    const tiltPanels = document.querySelectorAll(".panel");
+    const TILT_ANGLE = 2.5;
+    const TILT_FALLOFF = 520; // px, smaller = falloff faster
+
+    function updateTilts(mx, my) {
+      const gsx = ((mx / window.innerWidth) - 0.5) * 14;
+      const gsy = ((my / window.innerHeight) - 0.5) * 14;
+      document.documentElement.style.setProperty("--sx", gsx.toFixed(1) + "px");
+      document.documentElement.style.setProperty("--sy", gsy.toFixed(1) + "px");
+
+      tiltPanels.forEach(panel => {
+        const rect = panel.getBoundingClientRect();
+        if (!rect.width) return;
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = mx - cx;
+        const dy = my - cy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const influence = 1 / (1 + dist / TILT_FALLOFF);
+        const rx = (dx / rect.width) * TILT_ANGLE * influence * 2;
+        const ry = -(dy / rect.height) * TILT_ANGLE * influence * 2;
+        const depth = parseFloat(panel.dataset.parallax || "0");
+        const tx = gsx * depth * 0.6;
+        const ty = gsy * depth * 0.6;
+        panel.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) rotateY(${rx}deg) rotateX(${ry}deg)`;
+        panel.style.boxShadow =
+          `${(-rx * 5 + gsx).toFixed(1)}px ${(-ry * 3 + gsy).toFixed(1)}px 48px rgba(15,23,42,${(0.16 * influence).toFixed(2)}), 0 2px 6px rgba(15,23,42,${(0.08 * influence).toFixed(2)})`;
+      });
+    }
+
+    document.addEventListener("mousemove", (e) => {
+      requestAnimationFrame(() => updateTilts(e.clientX, e.clientY));
+    });
+
+    // —— 光标光晕跟随（lerp 平滑追踪） ——
+    const cursorGlow = document.getElementById("cursorGlow");
+    let glowX = -300, glowY = -300;
+    let targetX = -300, targetY = -300;
+    let glowVisible = false;
+
+    document.addEventListener("mousemove", (e) => {
+      targetX = e.clientX;
+      targetY = e.clientY;
+      if (!glowVisible) {
+        glowVisible = true;
+        cursorGlow.classList.add("is-visible");
+      }
+    });
+    document.addEventListener("mouseleave", () => {
+      glowVisible = false;
+      cursorGlow.classList.remove("is-visible");
+    });
+    function animateGlow() {
+      const lerp = 0.08;
+      glowX += (targetX - glowX) * lerp;
+      glowY += (targetY - glowY) * lerp;
+      cursorGlow.style.left = `${glowX}px`;
+      cursorGlow.style.top = `${glowY}px`;
+      requestAnimationFrame(animateGlow);
+    }
+    animateGlow();
+
+    // —— 标题渐变跟随鼠标 ——
+    const titleEl = document.querySelector("h1");
+    let titleAngle = 135;
+    let titleTargetAngle = 135;
+
+    document.addEventListener("mousemove", (e) => {
+      if (!titleEl) return;
+      const rect = titleEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 8) return;
+      titleTargetAngle = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+    });
+
+    function animateTitleGradient() {
+      const lerp = 0.01;
+      let delta = titleTargetAngle - titleAngle;
+      if (delta > 180) delta -= 360;
+      if (delta < -180) delta += 360;
+      titleAngle += delta * lerp;
+      if (titleEl) titleEl.style.setProperty("--title-angle", `${titleAngle.toFixed(1)}deg`);
+      requestAnimationFrame(animateTitleGradient);
+    }
+    animateTitleGradient();
+
+    // Release CSS animation's grip on transform so tilt can work
+    result.addEventListener("animationend", () => {
+      result.style.opacity = "1";
+      result.style.transform = "";
+      result.style.filter = "";
+    });
   </script>
 </body>
 </html>

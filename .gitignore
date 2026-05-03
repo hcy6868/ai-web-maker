@@ -1,5 +1,7 @@
 .env
 node_modules/
+.claude/
+.vscode/
 cloudflared.log
 cloudflared.previous.log
 *.log
