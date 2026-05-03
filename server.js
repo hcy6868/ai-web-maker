@@ -24,6 +24,15 @@ const RESEARCH_PATCH_TOKENS = Number(process.env.RESEARCH_PATCH_TOKENS || 10000)
 const CONTINUATION_ATTEMPTS = Number(process.env.CONTINUATION_ATTEMPTS || 4);
 const SEARCH_SNIPPET_LIMIT = Number(process.env.SEARCH_SNIPPET_LIMIT || 320);
 
+const CLAUDE_GUIDELINES = (() => {
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, "CLAUDE.md"), "utf-8");
+    return raw.replace(/^#.*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  } catch {
+    return "";
+  }
+})();
+
 const searchCache = new Map();
 const inFlightSearches = new Map();
 const generateJobs = new Map();
@@ -763,6 +772,9 @@ function buildFastSystemPrompt(today, selectedStyle, visualAssetsRequired = fals
   return `
 你是高级前端网页生成器，只输出可直接打开的完整单文件 HTML，不要 Markdown、解释或代码块。
 
+${CLAUDE_GUIDELINES ? `编码行为准则（必须遵守）：
+${CLAUDE_GUIDELINES}
+` : ""}
 硬性要求：
 - 当前日期：${today}；最新/今日/当前类内容必须以用户资料和联网资料为准，资料不足时不要在页面中说明，直接省略无依据的具体断言或改成泛化表达。
 - HTML/CSS/JS 都写在一个文件里；不要外链图片或外部库；需要视觉素材时用内联 SVG、CSS 图形、图标化插画或轻量数据图。
