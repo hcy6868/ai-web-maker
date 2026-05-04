@@ -1,4 +1,4 @@
-const express = require("express");
+﻿const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -72,32 +72,62 @@ const STYLE_OPTIONS = {
   auto: {
     label: "自动风格",
     prompt:
-      "根据主题先判断页面类型，再选择一个鲜明的版式原型，而不是只换背景。必须明确改变页面骨架：例如报告型用结论/KPI/矩阵，故事型用章节/旁注/封面，工具型用控制台/结果区，活动型用任务路径/奖励反馈。组件、导航、信息密度和交互方式都要贴合主题。"
+      "根据主题先判断页面类型，再选择一个鲜明的版式原型，而不是只换背景。必须明确改变页面骨架：例如报告型用结论/KPI/矩阵，故事型用章节/旁注/封面，工具型用控制台/结果区，活动型用任务路径/奖励反馈。组件、导航、信息密度和交互方式都要贴合主题。",
+    visualStyle: {
+      fontDirection: "根据页面类型自动选择：正式/报告类选 Georgia + Inter Display 组合；科技/工具类选 mono 气质无衬线 + 中文无衬线；叙事/杂志类选有衬线标题 + 精致正文",
+      paletteDirection: "根据主题内容判断色温走向，不预设单一色板。避免紫蓝渐变。",
+      textureDirection: "至少使用噪点叠加 + 径向光斑，营造纸张或屏幕微纹理"
+    }
   },
   minimal: {
     label: "极简高级",
     prompt:
-      "极简高级必须像高端品牌册/建筑作品集：大留白、非对称网格、细分割线、窄栏注释、少量超大数字、横向标题轴和克制微交互。内容区不要用常规卡片堆叠，优先使用两栏/三栏错位、编号索引、静态目录、大片空白中的重点信息。禁止做成仪表盘、贴纸风、花哨渐变或密集数据墙。"
+      "极简高级必须像高端品牌册/建筑作品集：大留白、非对称网格、细分割线、窄栏注释、少量超大数字、横向标题轴和克制微交互。内容区不要用常规卡片堆叠，优先使用两栏/三栏错位、编号索引、静态目录、大片空白中的重点信息。禁止做成仪表盘、贴纸风、花哨渐变或密集数据墙。",
+    visualStyle: {
+      fontDirection: "标题用 Georgia / EB Garamond / Cormorant 等衬线字体（字重 400-600，字间距 -0.02em），正文用 Inter Display / General Sans 等精致无衬线（字重 350-400），中文优先 Noto Serif SC + PingFang SC 组合。字号跨度要大：标题可以 4rem-6rem，正文 0.875rem-1rem",
+      paletteDirection: "暖白/奶油底色（hsl(30,20%,96%)-hsl(35,15%,98%)），深炭色文字（hsl(30,8%,12%)-hsl(30,8%,25%)），琥珀/铜色作为唯一点缀色。整体配色像高端印刷品，不是屏幕界面",
+      textureDirection: "必须叠加 SVG 噪点纹理（opacity 0.03-0.05），用 1px rgba(0,0,0,0.04-0.06) 细线做分隔，卡片用极淡阴影（spread 0，blur 大），背景用不对称径向光斑打破平面感"
+    }
   },
   tech: {
     label: "科技未来",
     prompt:
-      "科技未来必须像数据指挥舱/系统控制台：顶部状态栏、实时指标带、雷达/环形指标、命令台、HUD 浮层、模块化数据岛、扫描线、状态灯和可切换面板。布局应更密集、网格化、带监控感；交互优先筛选、tab、状态切换、复制/刷新反馈。禁止只换成蓝紫背景后仍然是普通营销卡片。"
+      "科技未来必须像数据指挥舱/系统控制台：顶部状态栏、实时指标带、雷达/环形指标、命令台、HUD 浮层、模块化数据岛、扫描线、状态灯和可切换面板。布局应更密集、网格化、带监控感；交互优先筛选、tab、状态切换、复制/刷新反馈。禁止只换成蓝紫背景后仍然是普通营销卡片。",
+    visualStyle: {
+      fontDirection: "标题用 JetBrains Mono / Fira Code / Geist Mono 等等宽或半等宽字体，正文用 Inter Display / Satoshi，中文用 Noto Sans SC。字间距紧凑（-0.03em 标题，0 正文），营造系统终端感",
+      paletteDirection: "深色底优先（hsl(220,12%,6%)-hsl(220,10%,10%)），青绿/琥珀作为数据高亮色，文字用 hsl(220,8%,70%)-hsl(220,8%,85%)。面板用半透明深色 + backdrop-filter 毛玻璃。发光色（neon accent）只用于数据和状态指示",
+      textureDirection: "必须使用网格线底纹（CSS repeating-linear-gradient，opacity 0.04-0.08），可选扫描线动画（CSS 渐变 + animation），面板用 1px 亮边框（rgba(255,255,255,0.06-0.1)），关键数据区加微小的 box-shadow 发光"
+    }
   },
   business: {
     label: "商务专业",
     prompt:
-      "商务专业必须像咨询报告/管理驾驶舱：先给执行摘要和关键结论，再给 KPI 条、风险/机会双栏、决策矩阵、流程路线、成本收益或优先级表。视觉应克制、信息密度高、便于扫描和比较；交互优先排序、筛选、展开详情、方案对比。禁止杂志式大封面、游戏化贴纸或纯视觉展示。"
+      "商务专业必须像咨询报告/管理驾驶舱：先给执行摘要和关键结论，再给 KPI 条、风险/机会双栏、决策矩阵、流程路线、成本收益或优先级表。视觉应克制、信息密度高、便于扫描和比较；交互优先排序、筛选、展开详情、方案对比。禁止杂志式大封面、游戏化贴纸或纯视觉展示。",
+    visualStyle: {
+      fontDirection: "标题用 Georgia / DM Serif Display（字重 600-700），正文用 Inter Display / Satoshi（字重 400-450），中文用 Noto Serif SC + PingFang SC。信息密度高但字间距不拥挤，行高 1.5-1.65",
+      paletteDirection: "以海军蓝（hsl(215,20%,18%)）或深灰蓝为主色，白底为主，点缀用深金/铜色（hsl(35,50%,45%)-hsl(40,45%,55%)）。表格和图表区域用极淡的 hsl(215,15%,96%) 底色区分。整体配色像麦肯锡/贝恩报告",
+      textureDirection: "轻噪点（opacity 0.02-0.04），表格/卡片用极细 1px 分隔线（rgba(0,0,0,0.05)），KPI 数字用粗体大号展示，重点数据可加微妙的 background-clip 文字渐变"
+    }
   },
   magazine: {
     label: "杂志叙事",
     prompt:
-      "杂志叙事必须像专题长文/编辑部页面：专题封面首屏、超大标题、导语、章节目录、跨栏正文、侧边批注、引用块、图注、错落封面图形和节奏化分段。交互优先目录跳转、展开注释、章节切换。不要做成仪表盘/KPI 报告或一组同质卡片；重点是阅读节奏和叙事层次。"
+      "杂志叙事必须像专题长文/编辑部页面：专题封面首屏、超大标题、导语、章节目录、跨栏正文、侧边批注、引用块、图注、错落封面图形和节奏化分段。交互优先目录跳转、展开注释、章节切换。不要做成仪表盘/KPI 报告或一组同质卡片；重点是阅读节奏和叙事层次。",
+    visualStyle: {
+      fontDirection: "标题必须用 Playfair Display / Cormorant Garamond / EB Garamond 等有强烈个性的衬线字体（字重 600-800，字间距 -0.03em），正文用 Georgia / Lora / Source Serif 4 等舒适衬线（字重 400，行高 1.7-1.9），中文优先 Noto Serif SC。首屏标题可达 5rem-7rem，引导文用 italic 斜体。营造 Vogue/New Yorker 级别的排版质感",
+      paletteDirection: "暖白纸色底（hsl(35,20%,95%)-hsl(40,15%,98%)），深棕黑文字（hsl(30,10%,8%)-hsl(30,8%,15%)），点缀用复古红/深棕/暗金。整体配色像高端杂志印刷品",
+      textureDirection: "噪点纹理必备（opacity 0.04-0.06），首屏用大幅 SVG 图形/插画作为视觉锚点，章节间用装饰性分隔线（2px 渐变线），侧边批注用细线框 + 小字号斜体。正文区 max-width 控制在 640-720px 保证可读性"
+    }
   },
   playful: {
     label: "活泼趣味",
     prompt:
-      "活泼趣味必须像互动玩具/任务板：贴纸、徽章、气泡、任务卡、抽取按钮、轮盘/翻牌/投票、弧形分区、游戏化进度和即时反馈。布局可以更非规则、更有层次和动势；交互至少有一个真实趣味玩法。禁止做成严肃报告、极简留白或只在背景上加波浪。"
+      "活泼趣味必须像互动玩具/任务板：贴纸、徽章、气泡、任务卡、抽取按钮、轮盘/翻牌/投票、弧形分区、游戏化进度和即时反馈。布局可以更非规则、更有层次和动势；交互至少有一个真实趣味玩法。禁止做成严肃报告、极简留白或只在背景上加波浪。",
+    visualStyle: {
+      fontDirection: "标题用 Fredoka / Nunito / Quicksand 等圆润无衬线（字重 600-800），正文用 Commissioner / DM Sans（字重 400-500），中文用 ZCOOL / 站酷系列或 PingFang SC 圆体。允许更活泼的字间距和行高",
+      paletteDirection: "明亮但不刺眼的糖果色或马卡龙色系：柔粉（hsl(350,70%,80%)）、薄荷绿（hsl(160,60%,75%)）、奶油黄（hsl(45,80%,80%)）、天空蓝（hsl(200,60%,75%)）。底色保持暖白或浅奶油色，避免高饱和荧光色影响阅读",
+      textureDirection: "允许装饰性 SVG 贴纸/徽章/气泡元素，背景可用圆点阵（radial-gradient dot pattern）或柔和波浪 SVG 分区，卡片用略大的 border-radius（16-24px）但必须配合阴影层次防止看起来扁平"
+    }
   }
 };
 
@@ -675,6 +705,8 @@ function buildSystemPrompt(today, selectedStyle) {
 页面风格要求：
 ${STYLE_OPTIONS[selectedStyle].prompt}
 
+${buildVisualStyleGuide(selectedStyle)}
+
 交互质量要求：
 ${DEFAULT_INTERACTION.prompt}
 
@@ -685,8 +717,17 @@ ${DEFAULT_INTERACTION.prompt}
 4. 当前选择的风格必须改变页面骨架、组件类型、信息密度和交互方式；禁止只改变背景、圆角、阴影、字体或配色。
 5. 每个风格要采用对应的版式原型：极简像品牌册，科技像控制台，商务像咨询报告，杂志像专题编辑页，活泼像互动任务板。
 6. 页面不能只是一列纵向 section。必须使用错落布局、分栏布局、浮层布局、横向滚动/标签切换、视觉锚点或非规则内容组。
-7. 如果用户没有指定具体内容，主动补齐合理内容模块，让页面像完整产品而不是模板草稿。
 `;
+}
+
+function buildVisualStyleGuide(selectedStyle) {
+  const vs = STYLE_OPTIONS[selectedStyle]?.visualStyle;
+  if (!vs) return "";
+  return `
+当前风格的视觉执行指南（必须遵守）：
+- 字体方向：${vs.fontDirection}
+- 色板方向：${vs.paletteDirection}
+- 纹理方向：${vs.textureDirection}`;
 }
 
 function buildVisualAssetRequirement() {
@@ -805,14 +846,34 @@ ${CLAUDE_GUIDELINES}
 - 交互适量实用：${DEFAULT_INTERACTION.prompt}
 
 视觉精致度规则：
-- 字体体系：标题和正文要有明显字体层级对比（标题更粗字重+更紧字间距，正文常规字重+舒适行高1.6-1.8）。中西文混排时西文优先 system-ui/Inter，中文优先 PingFang SC/Noto Sans SC/Microsoft YaHei。禁止全页单一字号。
+- 字体体系：标题和正文要有明显字体层级对比（标题更粗字重+更紧字间距，正文常规字重+舒适行高1.6-1.8）。必须选择有性格的字体组合，禁止使用 system-ui、Inter、Roboto、Arial、Space Grotesk 等已被过度使用的默认字体。西文标题优先选择 Georgia / EB Garamond / Playfair Display / DM Serif Display / Cormorant / Syne / Instrument Serif / Bebas Neue 等有辨识度的字体；中文优先 PingFang SC / Noto Serif SC / Source Han Serif；正文用精致的无衬线如 Inter Display / General Sans / Satoshi / Cabinet Grotesk 或中文 PingFang SC / Noto Sans SC。标题字间距 -0.02em 到 -0.04em，正文字间距 0 到 0.005em。禁止全页单一字号、单一字重。
 - 间距节奏：所有 padding、margin、gap 必须使用 4px 或 8px 的倍数（4,8,12,16,20,24,32,40,48...），保持垂直节奏一致。区块间距必须明显大于元素内间距，形成清晰的呼吸层次。
-- 色彩控制：使用 HSL 或 hsla 来保持同色系饱和度一致，便于微调明度。禁止纯黑 #000 和纯白 #fff，暗色系用 hsl(220,15%,6%) 到 hsl(220,15%,18%)，浅色系用 hsl(220,20%,96%) 到 hsl(220,20%,99%)。主色不超过 3 个，中性文字色用有温度的高级灰如 hsl(220,8%,40%)。
-- 纹理层次：背景禁止大面积扁平纯色。用渐变叠加、SVG feTurbulence 噪点滤镜、CSS repeating-linear-gradient 点阵/网格、或半透明径向光斑来增加"纸质感"和深度。
+- 色彩控制：根据主题内容确定一个明确的色温方向（暖/冷/中性），所有颜色围绕该方向展开，保持饱和度一致。主色不超过 3 个（1 个主导色 + 1 个辅助色 + 1 个点缀色）。中性文字色必须有温度感而非机械灰（暖色调用 hsl(30,8%,18%)-hsl(30,8%,55%)，冷色调用 hsl(220,8%,18%)-hsl(220,8%,55%)）。禁止 #000、#fff、#333、#666、#999 等无温度色值。禁止所有页面默认使用紫蓝渐变配色。
+- 纹理层次：背景禁止大面积扁平纯色。必须叠加至少 2 层视觉深度：CSS radial-gradient 光斑、SVG feTurbulence 噪点滤镜（opacity 0.02-0.06）、CSS repeating-linear-gradient 点阵/网格线、conic-gradient 微光、或半透明渐变遮罩。噪点纹理是实现"高级纸质感"的关键技术，优先使用。
 - 边框克制：分隔线和边框统一用 1px solid rgba(0,0,0,0.06) 到 rgba(0,0,0,0.12) 的 alpha 表达，禁止使用 #ccc/#ddd 等死灰色硬边框。优先用间距留白代替物理分隔线。
+
+AI 审美规避清单（严禁出现以下模式）：
+- 禁止使用 Inter、Roboto、Arial、Space Grotesk、system-ui 作为主要字体
+- 禁止紫色渐变（#7c3aed→#06b6d4 或类似）配白色背景的默认配色方案
+- 禁止整页全是相同圆角、相同间距的等大卡片矩阵
+- 禁止扁平纯色背景（包括单一线性渐变），必须有纹理/光斑/噪点层次
+- 禁止 button 和卡片只有简单的 :hover 变色，必须有平滑过渡和微动效
+- 禁止全页无重点、无节奏变化的等宽纵向堆叠
+- 禁止使用 emoji 作为图标替代，要么用 SVG 图标，要么用 CSS 图形
+
+高级 CSS 质感技巧（必须应用至少 3 项）：
+- Glassmorphism：使用 backdrop-filter: blur() saturate() 配合半透明背景营造毛玻璃质感
+- 噪点纹理：SVG feTurbulence 滤镜 + opacity 0.02-0.06 叠加在页面顶层，制造纸张/胶片肌理
+- 光影深度：使用径向渐变模拟非对称光源，卡片和面板用 box-shadow 层次区分海拔
+- 错峰入场：关键元素使用 animation-delay 错开入场时间（50ms-100ms 阶梯），配合 animation-fill-mode: both
+- 网格线底纹：CSS repeating-linear-gradient 生成 1px 格子底纹，透明度 0.03-0.06
+- 微交互动效：所有可点击元素 hover 时 translateY(-1px) 到 (-2px) + box-shadow 加深，active 时 scale(0.97-0.99)，过渡使用 cubic-bezier(0.22,1,0.36,1)；禁止无过渡的突变 hover
+- 文字渐变：标题可用 background-clip: text + linear-gradient 做金属感/色温感渐变文字
 
 风格偏好：
 ${STYLE_OPTIONS[selectedStyle].prompt}
+
+${buildVisualStyleGuide(selectedStyle)}
 
 ${buildComponentLibraryPrompt()}
 
