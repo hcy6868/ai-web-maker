@@ -157,40 +157,35 @@
     @property --w3x { syntax: "<percentage>"; initial-value: 40%; inherits: false; }
     @property --w3y { syntax: "<percentage>"; initial-value: 65%; inherits: false; }
     @property --w4x { syntax: "<percentage>"; initial-value: 80%; inherits: false; }
-    @property --w4y { syntax: "<percentage>"; initial-value: 60%; inherits: false; }
-    @property --w5x { syntax: "<percentage>"; initial-value: 25%; inherits: false; }
-    @property --w5y { syntax: "<percentage>"; initial-value: 75%; inherits: false; }
-    @property --w6x { syntax: "<percentage>"; initial-value: 55%; inherits: false; }
-    @property --w6y { syntax: "<percentage>"; initial-value: 10%; inherits: false; }
+    @property --w4y { syntax: "<percentage>"; initial-value: 55%; inherits: false; }
+    @property --cx { syntax: "<percentage>"; initial-value: 50%; inherits: false; }
+    @property --cy { syntax: "<percentage>"; initial-value: 50%; inherits: false; }
     #dragonScaleLayer {
       position: fixed;
       inset: 0;
       z-index: 2;
       pointer-events: none;
       opacity: 0;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='16'%3E%3Cdefs%3E%3CradialGradient id='s' cx='50%25' cy='30%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='rgba(212,175,55,0.25)'/%3E%3Cstop offset='70%25' stop-color='rgba(212,175,55,0.08)'/%3E%3Cstop offset='100%25' stop-color='rgba(212,175,55,0.0)'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg fill='none' stroke='rgba(212,175,55,0.15)' stroke-width='0.6'%3E%3Cpath d='M0,8 Q6,-4 12,8'/%3E%3Cpath d='M12,8 Q18,-4 24,8'/%3E%3Cpath d='M-12,16 Q-6,4 0,16'/%3E%3Cpath d='M0,16 Q6,4 12,16'/%3E%3Cpath d='M12,16 Q18,4 24,16'/%3E%3Cpath d='M24,16 Q30,4 36,16'/%3E%3C/g%3E%3Cg fill='url(%23s)' stroke='rgba(212,175,55,0.10)' stroke-width='0.3'%3E%3Cpath d='M0,8 Q6,-4 12,8 Q6,10 0,8Z'/%3E%3Cpath d='M12,8 Q18,-4 24,8 Q18,10 12,8Z'/%3E%3Cpath d='M-12,16 Q-6,4 0,16 Q-6,18 -12,16Z'/%3E%3Cpath d='M0,16 Q6,4 12,16 Q6,18 0,16Z'/%3E%3Cpath d='M12,16 Q18,4 24,16 Q18,18 12,16Z'/%3E%3Cpath d='M24,16 Q30,4 36,16 Q30,18 24,16Z'/%3E%3C/g%3E%3C/svg%3E");
-      background-size: 24px 16px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='40'%3E%3Cg fill='rgba(212,175,55,0.15)'%3E%3Ccircle cx='4' cy='5' r='0.4'/%3E%3Ccircle cx='28' cy='2' r='0.5'/%3E%3Ccircle cx='50' cy='7' r='0.3'/%3E%3Ccircle cx='14' cy='14' r='0.4'/%3E%3Ccircle cx='42' cy='12' r='0.5'/%3E%3Ccircle cx='34' cy='18' r='0.3'/%3E%3Ccircle cx='8' cy='24' r='0.5'/%3E%3Ccircle cx='46' cy='26' r='0.4'/%3E%3Ccircle cx='24' cy='30' r='0.3'/%3E%3Ccircle cx='38' cy='35' r='0.5'/%3E%3Ccircle cx='6' cy='36' r='0.4'/%3E%3Ccircle cx='18' cy='8' r='0.3'/%3E%3Ccircle cx='52' cy='18' r='0.4'/%3E%3Ccircle cx='30' cy='38' r='0.3'/%3E%3C/g%3E%3Cg fill='none' stroke='rgba(212,175,55,0.20)' stroke-width='0.5' stroke-linecap='round'%3E%3Cline x1='8' y1='24' x2='14' y2='14'/%3E%3Cline x1='14' y1='14' x2='28' y2='2'/%3E%3Cline x1='14' y1='14' x2='4' y2='5'/%3E%3Cline x1='28' y1='2' x2='42' y2='12'/%3E%3Cline x1='28' y1='2' x2='34' y2='18'/%3E%3Cline x1='42' y1='12' x2='50' y2='7'/%3E%3Cline x1='42' y1='12' x2='52' y2='18'/%3E%3Cline x1='42' y1='12' x2='46' y2='26'/%3E%3Cline x1='34' y1='18' x2='46' y2='26'/%3E%3Cline x1='34' y1='18' x2='38' y2='35'/%3E%3Cline x1='34' y1='18' x2='24' y2='30'/%3E%3Cline x1='8' y1='24' x2='6' y2='36'/%3E%3Cline x1='24' y1='30' x2='6' y2='36'/%3E%3Cline x1='24' y1='30' x2='30' y2='38'/%3E%3Cline x1='52' y1='18' x2='46' y2='26'/%3E%3C/g%3E%3Cg fill='rgba(212,175,55,0.32)'%3E%3Cpath d='M8,24 L8.5,25.5 L10,25.5 L8.8,26.5 L9.2,28 L8,27.2 L6.8,28 L7.2,26.5 L6,25.5 L7.5,25.5 Z'/%3E%3Cpath d='M28,2 L28.4,3.1 L29.5,3.1 L28.6,3.8 L28.9,4.9 L28,4.3 L27.1,4.9 L27.4,3.8 L26.5,3.1 L27.6,3.1 Z'/%3E%3Cpath d='M42,12 L42.3,12.9 L43.2,12.9 L42.5,13.5 L42.7,14.4 L42,13.9 L41.3,14.4 L41.5,13.5 L40.8,12.9 L41.7,12.9 Z'/%3E%3Cpath d='M34,18 L34.3,19.1 L35.4,19.1 L34.6,19.7 L34.9,20.8 L34,20.2 L33.1,20.8 L33.4,19.7 L32.5,19.1 L33.6,19.1 Z'/%3E%3C/g%3E%3Ccircle cx='4' cy='5' r='2.2' fill='none' stroke='rgba(212,175,55,0.18)' stroke-width='0.5'/%3E%3Ccircle cx='4' cy='5' r='0.7' fill='rgba(212,175,55,0.20)'/%3E%3Ccircle cx='50' cy='7' r='1.8' fill='none' stroke='rgba(212,175,55,0.15)' stroke-width='0.45' stroke-dasharray='0.5 1.5'/%3E%3Ccircle cx='38' cy='35' r='2.5' fill='none' stroke='rgba(212,175,55,0.15)' stroke-width='0.5'/%3E%3Ccircle cx='38' cy='35' r='1.8' fill='none' stroke='rgba(212,175,55,0.12)' stroke-width='0.4' stroke-dasharray='0.8 1.2'/%3E%3Ccircle cx='38' cy='35' r='0.7' fill='rgba(212,175,55,0.20)'/%3E%3Cpath d='M18,8 L18.3,9 L19.1,9 L18.5,9.6 L18.7,10.5 L18,10 L17.3,10.5 L17.5,9.6 L16.9,9 L17.7,9 Z' fill='rgba(212,175,55,0.18)'/%3E%3C/svg%3E");
+      background-size: 48px 36px;
       mask-image:
-        radial-gradient(circle 24vw at var(--w1x) var(--w1y), white 0%, white 25%, transparent 48%),
-        radial-gradient(circle 20vw at var(--w2x) var(--w2y), white 0%, white 25%, transparent 48%),
-        radial-gradient(circle 26vw at var(--w3x) var(--w3y), white 0%, white 25%, transparent 48%),
-        radial-gradient(circle 18vw at var(--w4x) var(--w4y), white 0%, white 25%, transparent 48%),
-        radial-gradient(circle 22vw at var(--w5x) var(--w5y), white 0%, white 25%, transparent 48%),
-        radial-gradient(circle 25vw at var(--w6x) var(--w6y), white 0%, white 25%, transparent 48%);
+        radial-gradient(circle 32vw at var(--w1x) var(--w1y), white 0%, white 25%, transparent 50%),
+        radial-gradient(circle 28vw at var(--w2x) var(--w2y), white 0%, white 25%, transparent 50%),
+        radial-gradient(circle 35vw at var(--w3x) var(--w3y), white 0%, white 25%, transparent 50%),
+        radial-gradient(circle 30vw at var(--w4x) var(--w4y), white 0%, white 25%, transparent 50%),
+        radial-gradient(circle 12vw at var(--cx) var(--cy), white 0%, white 35%, transparent 55%);
       mask-composite: add;
       -webkit-mask-composite: add;
-      transition: opacity 0.8s var(--ease-ios);
+      transition: opacity 0.4s var(--ease-ios) 0s;
     }
-    html.dark #dragonScaleLayer { opacity: 1; }
+    html.dark #dragonScaleLayer { opacity: 1; transition: opacity 0.6s var(--ease-ios) 0.7s; }
 
-    @keyframes w1 { 0%,100%{--w1x:10%;--w1y:15%} 20%{--w1x:65%;--w1y:8%} 40%{--w1x:75%;--w1y:55%} 60%{--w1x:35%;--w1y:70%} 80%{--w1x:8%;--w1y:50%} }
-    @keyframes w2 { 0%,100%{--w2x:75%;--w2y:25%} 25%{--w2x:20%;--w2y:10%} 50%{--w2x:10%;--w2y:65%} 75%{--w2x:60%;--w2y:75%} }
-    @keyframes w3 { 0%,100%{--w3x:40%;--w3y:70%} 30%{--w3x:80%;--w3y:50%} 55%{--w3x:55%;--w3y:12%} 80%{--w3x:12%;--w3y:35%} }
-    @keyframes w4 { 0%,100%{--w4x:80%;--w4y:60%} 15%{--w4x:45%;--w4y:80%} 45%{--w4x:8%;--w4y:42%} 70%{--w4x:70%;--w4y:15%} }
-    @keyframes w5 { 0%,100%{--w5x:20%;--w5y:80%} 35%{--w5x:55%;--w5y:55%} 60%{--w5x:78%;--w5y:25%} 85%{--w5x:30%;--w5y:8%} }
-    @keyframes w6 { 0%,100%{--w6x:55%;--w6y:12%} 22%{--w6x:85%;--w6y:38%} 48%{--w6x:40%;--w6y:70%} 72%{--w6x:8%;--w6y:22%} }
+    @keyframes w1 { 0%,100%{--w1x:10%;--w1y:15%} 25%{--w1x:65%;--w1y:8%} 50%{--w1x:75%;--w1y:60%} 75%{--w1x:30%;--w1y:72%} }
+    @keyframes w2 { 0%,100%{--w2x:75%;--w2y:25%} 30%{--w2x:18%;--w2y:12%} 55%{--w2x:12%;--w2y:68%} 80%{--w2x:65%;--w2y:78%} }
+    @keyframes w3 { 0%,100%{--w3x:40%;--w3y:72%} 35%{--w3x:82%;--w3y:48%} 60%{--w3x:52%;--w3y:10%} 85%{--w3x:10%;--w3y:35%} }
+    @keyframes w4 { 0%,100%{--w4x:80%;--w4y:60%} 20%{--w4x:42%;--w4y:82%} 50%{--w4x:8%;--w4y:38%} 70%{--w4x:72%;--w4y:12%} }
 
-    #dragonScaleLayer { animation: w1 10s ease-in-out infinite, w2 14s ease-in-out infinite, w3 8s ease-in-out infinite, w4 16s ease-in-out infinite, w5 12s ease-in-out infinite, w6 18s ease-in-out infinite; }
+    #dragonScaleLayer { animation: w1 14s ease-in-out infinite, w2 18s ease-in-out infinite, w3 12s ease-in-out infinite, w4 20s ease-in-out infinite; }
     html.dark body { color: #d4cfc8; transition: color 0.5s 0.15s; }
     html.dark .panel {
       background: rgba(32, 28, 22, 0.88);
@@ -2368,12 +2363,17 @@
       glowInteractive = false;
       cursorGlow.classList.remove("is-visible", "is-interactive");
     });
+    const dragonScaleLayer = document.getElementById("dragonScaleLayer");
     function animateGlow() {
       const lerp = 0.08;
       glowX += (targetX - glowX) * lerp;
       glowY += (targetY - glowY) * lerp;
       cursorGlow.style.left = `${glowX}px`;
       cursorGlow.style.top = `${glowY}px`;
+      if (dragonScaleLayer) {
+        dragonScaleLayer.style.setProperty("--cx", `${(glowX / window.innerWidth) * 100}%`);
+        dragonScaleLayer.style.setProperty("--cy", `${(glowY / window.innerHeight) * 100}%`);
+      }
       requestAnimationFrame(animateGlow);
     }
     animateGlow();
