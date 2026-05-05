@@ -90,8 +90,9 @@
       align-items: center;
       justify-content: center;
       box-shadow: calc(0px + var(--sx,0px)) calc(2px + var(--sy,0px)) 12px rgba(15,23,42,0.1);
-      transition: color 0.5s 0.15s, background-color 0.5s 0.15s, box-shadow 0.5s 0.15s, border-color 0.5s 0.15s;
+      transition: transform 0.35s var(--ease-ios), color 0.5s 0.15s, background-color 0.5s 0.15s, box-shadow 0.5s 0.15s, border-color 0.5s 0.15s;
     }
+    .dark-mode-btn:active { transform: scale(0.86); transition: transform 0.12s var(--ease-ios); }
     .dark-mode-btn:hover { color: #f59e0b; border-color: rgba(245,158,11,0.25); }
     .dark-mode-btn svg { width: 22px; height: 22px; display: block; }
     .dark-mode-btn .core { fill: currentColor; transition: fill 0.5s 0.15s; }
@@ -206,7 +207,7 @@
       background: rgba(32, 28, 22, 0.6);
       color: #b8a088;
       border-color: rgba(255, 255, 255, 0.1);
-      transition: background-color 0.5s 0.15s, border-color 0.5s 0.15s, color 0.5s 0.15s;
+      transition: transform var(--duration-fast) var(--ease-ios-control), box-shadow var(--duration-base) var(--ease-ios), background-color 0.5s 0.15s, border-color 0.5s 0.15s, color 0.5s 0.15s;
     }
     html.dark .ghost-btn:hover {
       background: rgba(32, 28, 22, 0.85);
@@ -233,7 +234,7 @@
       border-color: rgba(255, 255, 255, 0.17);
       color: #9b948a;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.52);
-      transition: background-color 0.5s 0.15s, border-color 0.5s 0.15s, color 0.5s 0.15s, box-shadow 0.5s 0.15s;
+      transition: transform 0.35s var(--ease-ios), background-color 0.5s 0.15s, border-color 0.5s 0.15s, color 0.5s 0.15s, box-shadow 0.5s 0.15s;
     }
     html.dark .dark-mode-btn.is-sun { color: #f59e0b; border-color: rgba(245, 158, 11, 0.4); background: rgba(32, 28, 22, 0.92); }
     html.dark .dark-mode-btn:hover { color: #fbbf24; }
