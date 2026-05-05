@@ -263,7 +263,7 @@
     html.dark .refine-mode-status.is-block { background: rgba(184, 117, 62, 0.2); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5); }
     html.dark .history-count { background: rgba(184, 117, 62, 0.25); color: #c89b6e; transition: background-color 0.5s 0.15s, color 0.5s 0.15s; }
     html.dark .sources { background: rgba(184, 117, 62, 0.12); border-color: rgba(200, 155, 110, 0.22); transition: background-color 0.5s 0.15s, border-color 0.5s 0.15s; }
-    html.dark .sources-toggle { color: #d4cfc8; transition: color 0.5s 0.15s; }
+    html.dark .sources-toggle { color: #d4cfc8; transition: transform var(--duration-fast) var(--ease-ios-control), color 0.5s 0.15s; }
     html.dark .loading { color: #9b948a; transition: color 0.5s 0.15s; }
     html.dark .error { color: #fca5a5; transition: color 0.5s 0.15s; }
     html.dark .dark-mode-btn {
@@ -823,7 +823,7 @@
       font-weight: 700;
       text-align: left;
       display: flex;
-      transition: color 0.5s 0.15s;
+      transition: transform var(--duration-fast) var(--ease-ios-control), color 0.5s 0.15s;
       align-items: center;
       justify-content: space-between;
     }
