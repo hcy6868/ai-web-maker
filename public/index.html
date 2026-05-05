@@ -149,6 +149,48 @@
       background-size: 256px 256px;
     }
     html.dark #grainLayer { opacity: 0.06; }
+    /* —— 暗金龙王鳞片波光层 —— */
+    @property --w1x { syntax: "<percentage>"; initial-value: 15%; inherits: false; }
+    @property --w1y { syntax: "<percentage>"; initial-value: 20%; inherits: false; }
+    @property --w2x { syntax: "<percentage>"; initial-value: 70%; inherits: false; }
+    @property --w2y { syntax: "<percentage>"; initial-value: 30%; inherits: false; }
+    @property --w3x { syntax: "<percentage>"; initial-value: 40%; inherits: false; }
+    @property --w3y { syntax: "<percentage>"; initial-value: 65%; inherits: false; }
+    @property --w4x { syntax: "<percentage>"; initial-value: 80%; inherits: false; }
+    @property --w4y { syntax: "<percentage>"; initial-value: 60%; inherits: false; }
+    @property --w5x { syntax: "<percentage>"; initial-value: 25%; inherits: false; }
+    @property --w5y { syntax: "<percentage>"; initial-value: 75%; inherits: false; }
+    @property --w6x { syntax: "<percentage>"; initial-value: 55%; inherits: false; }
+    @property --w6y { syntax: "<percentage>"; initial-value: 10%; inherits: false; }
+    #dragonScaleLayer {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='16'%3E%3Cdefs%3E%3CradialGradient id='s' cx='50%25' cy='30%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='rgba(212,175,55,0.25)'/%3E%3Cstop offset='70%25' stop-color='rgba(212,175,55,0.08)'/%3E%3Cstop offset='100%25' stop-color='rgba(212,175,55,0.0)'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg fill='none' stroke='rgba(212,175,55,0.15)' stroke-width='0.6'%3E%3Cpath d='M0,8 Q6,-4 12,8'/%3E%3Cpath d='M12,8 Q18,-4 24,8'/%3E%3Cpath d='M-12,16 Q-6,4 0,16'/%3E%3Cpath d='M0,16 Q6,4 12,16'/%3E%3Cpath d='M12,16 Q18,4 24,16'/%3E%3Cpath d='M24,16 Q30,4 36,16'/%3E%3C/g%3E%3Cg fill='url(%23s)' stroke='rgba(212,175,55,0.10)' stroke-width='0.3'%3E%3Cpath d='M0,8 Q6,-4 12,8 Q6,10 0,8Z'/%3E%3Cpath d='M12,8 Q18,-4 24,8 Q18,10 12,8Z'/%3E%3Cpath d='M-12,16 Q-6,4 0,16 Q-6,18 -12,16Z'/%3E%3Cpath d='M0,16 Q6,4 12,16 Q6,18 0,16Z'/%3E%3Cpath d='M12,16 Q18,4 24,16 Q18,18 12,16Z'/%3E%3Cpath d='M24,16 Q30,4 36,16 Q30,18 24,16Z'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 24px 16px;
+      mask-image:
+        radial-gradient(circle 24vw at var(--w1x) var(--w1y), white 0%, white 25%, transparent 48%),
+        radial-gradient(circle 20vw at var(--w2x) var(--w2y), white 0%, white 25%, transparent 48%),
+        radial-gradient(circle 26vw at var(--w3x) var(--w3y), white 0%, white 25%, transparent 48%),
+        radial-gradient(circle 18vw at var(--w4x) var(--w4y), white 0%, white 25%, transparent 48%),
+        radial-gradient(circle 22vw at var(--w5x) var(--w5y), white 0%, white 25%, transparent 48%),
+        radial-gradient(circle 25vw at var(--w6x) var(--w6y), white 0%, white 25%, transparent 48%);
+      mask-composite: add;
+      -webkit-mask-composite: add;
+      transition: opacity 0.8s var(--ease-ios);
+    }
+    html.dark #dragonScaleLayer { opacity: 1; }
+
+    @keyframes w1 { 0%,100%{--w1x:10%;--w1y:15%} 20%{--w1x:65%;--w1y:8%} 40%{--w1x:75%;--w1y:55%} 60%{--w1x:35%;--w1y:70%} 80%{--w1x:8%;--w1y:50%} }
+    @keyframes w2 { 0%,100%{--w2x:75%;--w2y:25%} 25%{--w2x:20%;--w2y:10%} 50%{--w2x:10%;--w2y:65%} 75%{--w2x:60%;--w2y:75%} }
+    @keyframes w3 { 0%,100%{--w3x:40%;--w3y:70%} 30%{--w3x:80%;--w3y:50%} 55%{--w3x:55%;--w3y:12%} 80%{--w3x:12%;--w3y:35%} }
+    @keyframes w4 { 0%,100%{--w4x:80%;--w4y:60%} 15%{--w4x:45%;--w4y:80%} 45%{--w4x:8%;--w4y:42%} 70%{--w4x:70%;--w4y:15%} }
+    @keyframes w5 { 0%,100%{--w5x:20%;--w5y:80%} 35%{--w5x:55%;--w5y:55%} 60%{--w5x:78%;--w5y:25%} 85%{--w5x:30%;--w5y:8%} }
+    @keyframes w6 { 0%,100%{--w6x:55%;--w6y:12%} 22%{--w6x:85%;--w6y:38%} 48%{--w6x:40%;--w6y:70%} 72%{--w6x:8%;--w6y:22%} }
+
+    #dragonScaleLayer { animation: w1 10s ease-in-out infinite, w2 14s ease-in-out infinite, w3 8s ease-in-out infinite, w4 16s ease-in-out infinite, w5 12s ease-in-out infinite, w6 18s ease-in-out infinite; }
     html.dark body { color: #d4cfc8; transition: color 0.5s 0.15s; }
     html.dark .panel {
       background: rgba(32, 28, 22, 0.88);
@@ -1094,6 +1136,7 @@
 
   <div id="cursorGlow"></div>
   <div id="grainLayer"></div>
+  <div id="dragonScaleLayer"></div>
 
   <svg style="display:none" aria-hidden="true">
     <filter id="noiseFilter" x="0" y="0" width="100%" height="100%">
